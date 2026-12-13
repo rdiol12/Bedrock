@@ -256,7 +256,7 @@ namespace DriveCloner
         private string foundAt = "";   // " - found at 192.168.0.10 (NetBIOS)" when a PC name was looked up by this app
         private readonly ToolTip statusTip = new ToolTip();   // the full error text (status shows its first paragraph)
         private readonly List<Button> busyButtons = new List<Button>();
-        private readonly bool forRestore;
+        private readonly bool forRestore, pickFolder;
 
         public string ResultPath;      // backup: "Z:\\pc-backup.wim"
         public string MappedRoot;      // "Z:\\" - where the share is mounted (used by restore to browse it)
@@ -264,6 +264,7 @@ namespace DriveCloner
         public NetworkShareForm(string suggestedFile, bool forRestore)
         {
             this.forRestore = forRestore;
+            pickFolder = !forRestore && suggestedFile == null;   // "Capture this PC": the folder and name are picked after
             Text = forRestore ? "DriveCloner - Restore from network (SMB)" : "DriveCloner - Network destination (SMB)";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
@@ -306,7 +307,7 @@ namespace DriveCloner
 
             Label l4 = new Label(); l4.Text = "File name:"; l4.SetBounds(14, 158, 64, 18);
             txtFile.SetBounds(80, 155, 386, 23); txtFile.Text = string.IsNullOrEmpty(suggestedFile) ? "pc-backup.wim" : suggestedFile;
-            l4.Visible = !forRestore; txtFile.Visible = !forRestore;   // restore browses for the file instead
+            l4.Visible = !forRestore && !pickFolder; txtFile.Visible = l4.Visible;   // restore browses for the file instead
 
             Button btnTest = new FluentButton(); btnTest.Text = "Test connection"; btnTest.SetBounds(14, 192, 140, 28);
             btnTest.Click += delegate { Test(); };
@@ -317,6 +318,8 @@ namespace DriveCloner
 
             defaultHint = forRestore
                 ? "Type the PC name (or its IP) and its user name and password, then Test. Then you pick the backup file on it."
+                : pickFolder
+                ? "Type the PC name (or its IP) and its user name and password, then Test. Then you pick a folder on it, or make a new one."
                 : "Type the PC name (or its IP) and its user name and password, then Test. Tip: use WIM for the backup.";
             status.SetBounds(14, 228, 452, 58); status.ForeColor = Theme.Sub;
             status.Text = defaultHint;
@@ -647,7 +650,7 @@ namespace DriveCloner
             {
                 if (mappedLetter == null) Map();   // map now if they didn't Test first
                 MappedRoot = mappedLetter + ":\\";
-                if (!forRestore)
+                if (!forRestore && !pickFolder)
                 {
                     string file = txtFile.Text.Trim();
                     if (string.IsNullOrEmpty(file)) { status.ForeColor = Theme.Bad; status.Text = "Enter a file name."; return false; }
