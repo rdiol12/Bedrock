@@ -37,6 +37,7 @@ namespace DriveCloner
                     launcherActions["loaddrivers"] = delegate { LoadDriversIntoPe(); };
                     launcherActions["generalize"] = delegate { StartGeneralizeForImaging(); };
                     launcherActions["sac"] = delegate { StartSmartAppControl(); };
+                    launcherActions["pccheck"] = delegate { StartPcCheck(); };
                     launcherActions["quickfixes"] = delegate { OpenOfflineEditor(OfflineEditorForm.PageFixes); };
                     launcherActions["gpedit"] = delegate { OpenOfflineEditor(OfflineEditorForm.PagePolicy); };
                     launcherActions["services"] = delegate { OpenOfflineEditor(OfflineEditorForm.PageServices); };
