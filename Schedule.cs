@@ -544,7 +544,24 @@ namespace DriveCloner
         }
 
         // Connects the share with the saved account. Returns the share root to disconnect afterwards, or null.
-        private static string ConnectShare(Job job, BackupPlan p)
+        // The share path to use. When Windows itself can't find the PC by name (usual in the rescue USB, which has no
+        // LLMNR/mDNS lookup), the PC is looked up on the network directly and its IP address is used instead.
+        private static string ReachableFolder(Job job, string folder)
+        {
+            SmbPath sp = SmbPath.Parse(folder);
+            if (sp == null || SmbFinder.IsIPv4(sp.Host)) return folder;
+            SmbFinder.Resolved r = SmbFinder.Resolve(sp.Host);
+            if (r.Address == null)
+            {
+                job.Log("Could not find the PC \"" + sp.Host + "\" on the network (tried DNS, NetBIOS, LLMNR, mDNS and a network scan) - trying the name anyway.");
+                return folder;
+            }
+            if (r.OsCanResolve) return folder;
+            job.Log("Found " + sp.Host + " at " + r.Address + " (" + r.Via + ") - connecting to it by its address.");
+            return sp.Build(r.Address.ToString());
+        }
+
+        private static string ConnectShare(Job job, BackupPlan p, string folder)
         {
             if (!p.IsShare || p.ShareUser.Length == 0) return null;
             string pass = Secure.Unprotect(p.SharePass);
@@ -554,14 +571,16 @@ namespace DriveCloner
                         "Trying with the connection that is already open (in the rescue USB: connect the share first with \"Network (SMB)...\").");
                 return null;
             }
-            string share = ShareRoot(p.Folder);
+            string share = ShareRoot(folder);
             string args = "use \"" + share + "\"" + (pass.Length > 0 ? " \"" + pass + "\"" : "") + " /user:\"" + p.ShareUser + "\" /persistent:no";
             StringBuilder o = new StringBuilder();
             int rc = Proc.Run(Path.Combine(Environment.SystemDirectory, "net.exe"), args, null, null, o);   // no job: the password is never logged
             string text; lock (o) text = o.ToString();
             if (rc == 0) { job.Log("Connected to " + share + " as " + p.ShareUser + "."); return share; }
             if (text.IndexOf("1219", StringComparison.Ordinal) >= 0) { job.Log("Already connected to " + share + "."); return null; }
-            throw new IOException("Could not connect to " + share + " as " + p.ShareUser + ": " + Proc.Tail(o, 3).Trim());
+            SmbPath sp = SmbPath.Parse(p.Folder);
+            throw new IOException(NetworkShareForm.NetUseHint(text, sp, sp != null ? sp.Host : share, p.ShareUser) +
+                                  " (" + share + " as " + p.ShareUser + ": " + Proc.Tail(o, 3).Trim() + ")");
         }
 
         // Runs the plan once. Returns the backup file. Records the result in the plan file.
@@ -588,10 +607,11 @@ namespace DriveCloner
                     (p.DiskSerial.Length > 0 ? ", serial " + p.DiskSerial : "") + ") is not connected, or more than one drive matches it.");
             job.Log("Drive to back up: " + disk + (disk.Number != p.DiskNumber && p.DiskNumber >= 0 ? "  (it was disk " + p.DiskNumber + " when the schedule was made)" : ""));
 
-            string share = ConnectShare(job, p);
+            string reach = p.IsShare ? ReachableFolder(job, p.Folder) : null;
+            string share = ConnectShare(job, p, reach);
             try
             {
-                string folder = ResolveFolder(job, p);
+                string folder = reach ?? ResolveFolder(job, p);
                 Directory.CreateDirectory(folder);
                 char letter = RootLetter(folder);
                 foreach (PartInfo part in disk.Parts)
@@ -1230,7 +1250,14 @@ namespace DriveCloner
             if (name.Length == 0) { Fail("Give the schedule a name."); return false; }
             if (d == null) { Fail("Pick the drive to back up."); return false; }
             if (folder.Length == 0) { Fail("Choose the folder to save the backups in."); return false; }
-            bool share = folder.StartsWith("\\\\");
+            bool share = folder.StartsWith("\\\\") || folder.StartsWith("//");
+            if (share)
+            {
+                SmbPath sp = SmbPath.Parse(folder);
+                if (sp == null) { Fail("Type the network folder like \\\\Ron-pc\\Backups."); return false; }
+                if (sp.Share.Length == 0) { Fail("Add the shared folder after the PC name, like \\\\" + sp.Host + "\\Backups."); return false; }
+                folder = sp.Unc;
+            }
             if (!share)
             {
                 try { folder = Path.GetFullPath(folder); } catch (Exception) { Fail("That folder name is not valid."); return false; }

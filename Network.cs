@@ -253,6 +253,9 @@ namespace DriveCloner
         private readonly TextBox txtFile = new TextBox();
         private readonly Label status = new Label();
         private string mappedLetter;   // drive letter currently mapped by this dialog, or null
+        private string foundAt = "";   // " - found at 192.168.0.10 (NetBIOS)" when a PC name was looked up by this app
+        private readonly ToolTip statusTip = new ToolTip();   // the full error text (status shows its first paragraph)
+        private readonly List<Button> busyButtons = new List<Button>();
         private readonly bool forRestore;
 
         public string ResultPath;      // backup: "Z:\\pc-backup.wim"
@@ -264,9 +267,9 @@ namespace DriveCloner
             Text = forRestore ? "DriveCloner - Restore from network (SMB)" : "DriveCloner - Network destination (SMB)";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(480, 310);
+            ClientSize = new Size(480, 330);
 
-            Label l1 = new Label(); l1.Text = "Network folder  (\\\\server-or-IP\\share) - type one, or pick a saved one:"; l1.SetBounds(14, 12, 452, 18);
+            Label l1 = new Label(); l1.Text = "PC or network folder: \\\\PC-name, \\\\PC-name\\share or \\\\IP\\share - or pick a saved one:"; l1.SetBounds(14, 12, 452, 18);
             cbUnc.DropDownStyle = ComboBoxStyle.DropDown; cbUnc.SetBounds(14, 32, 366, 23); cbUnc.Text = "\\\\";
             cbUnc.SelectedIndexChanged += delegate { PickSaved(cbUnc.SelectedItem as SavedShare); };
             btnForget.Text = "Forget"; btnForget.SetBounds(386, 31, 80, 25); btnForget.Enabled = false;
@@ -307,19 +310,24 @@ namespace DriveCloner
 
             Button btnTest = new FluentButton(); btnTest.Text = "Test connection"; btnTest.SetBounds(14, 192, 140, 28);
             btnTest.Click += delegate { Test(); };
+            Button btnFind = new FluentButton(); btnFind.Text = "Find PCs..."; btnFind.SetBounds(162, 192, 110, 28);
+            btnFind.Click += delegate { FindPcs(); };
+            tip.SetToolTip(btnFind, "List the PCs and NAS boxes on this network that share files, and pick one.");
+            tip.SetToolTip(cbUnc, "Just the PC name is enough (\\\\Ron-pc): Test connection then lists its shared folders to pick from.");
 
             defaultHint = forRestore
-                ? "Enter the share and credentials, then Test. Next you'll pick the backup file on it. Tip: use the IP address."
-                : "Enter the share and credentials, then Test. Tip: use the IP address; use WIM for the backup.";
-            status.SetBounds(14, 228, 452, 40); status.ForeColor = Theme.Sub;
+                ? "Type the PC name (or its IP) and its user name and password, then Test. Then you pick the backup file on it."
+                : "Type the PC name (or its IP) and its user name and password, then Test. Tip: use WIM for the backup.";
+            status.SetBounds(14, 228, 452, 58); status.ForeColor = Theme.Sub;
             status.Text = defaultHint;
 
-            Button ok = new FluentButton(); ok.Text = forRestore ? "Connect && pick file" : "Use this share"; ok.SetBounds(238, 274, 140, 30); ok.DialogResult = DialogResult.OK;
-            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(386, 274, 80, 30); cancel.DialogResult = DialogResult.Cancel;
+            Button ok = new FluentButton(); ok.Text = forRestore ? "Connect && pick file" : "Use this share"; ok.SetBounds(238, 294, 140, 30); ok.DialogResult = DialogResult.OK;
+            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(386, 294, 80, 30); cancel.DialogResult = DialogResult.Cancel;
             ok.Click += delegate { if (!Commit()) { DialogResult = DialogResult.None; } };
             cancel.Click += delegate { Unmap(); };
 
-            Controls.AddRange(new Control[] { l1, cbUnc, btnForget, l2, txtUser, l3, txtPass, chkRemember, chkCompat, l4, txtFile, btnTest, status, ok, cancel });
+            Controls.AddRange(new Control[] { l1, cbUnc, btnForget, l2, txtUser, l3, txtPass, chkRemember, chkCompat, l4, txtFile, btnTest, btnFind, status, ok, cancel });
+            busyButtons.AddRange(new Button[] { btnTest, btnFind, ok, btnForget });
             AcceptButton = btnTest; CancelButton = cancel;
             FormClosed += delegate { if (DialogResult != DialogResult.OK) Unmap(); };
 
@@ -360,7 +368,8 @@ namespace DriveCloner
 
         private void SaveShare()
         {
-            SavedShares.Remember(cbUnc.Text, txtUser.Text, chkRemember.Checked ? txtPass.Text : null);
+            SmbPath p = SmbPath.Parse(cbUnc.Text);
+            SavedShares.Remember(p != null ? p.Unc : cbUnc.Text, txtUser.Text, chkRemember.Checked ? txtPass.Text : null);
         }
 
         private static string NetExe { get { return Path.Combine(Environment.SystemDirectory, "net.exe"); } }
@@ -380,21 +389,78 @@ namespace DriveCloner
             mappedLetter = null;
         }
 
-        // Maps the share to a free drive letter. Returns the letter, or throws with the net.exe message.
+        // Runs slow network work off the UI thread while the dialog stays responsive (buttons off, wait cursor).
+        private T Busy<T>(string message, Func<T> work)
+        {
+            status.ForeColor = Theme.Sub; status.Text = message;
+            bool[] was = new bool[busyButtons.Count];
+            for (int i = 0; i < was.Length; i++) { was[i] = busyButtons[i].Enabled; busyButtons[i].Enabled = false; }
+            UseWaitCursor = true;
+            T result = default(T); Exception error = null;
+            Thread t = new Thread(delegate() { try { result = work(); } catch (Exception ex) { error = ex; } });
+            t.IsBackground = true;
+            t.Start();
+            try { while (!t.Join(40)) Application.DoEvents(); }
+            finally { UseWaitCursor = false; for (int i = 0; i < was.Length; i++) busyButtons[i].Enabled = was[i]; }
+            if (error != null) throw new IOException(error.Message, error);
+            return result;
+        }
+
+        // The status line shows the first paragraph of an error; the rest is detail for the log/tooltip.
+        private static string FirstPara(string message)
+        {
+            string m = message ?? "";
+            int i = m.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            return (i >= 0 ? m.Substring(0, i) : m).Trim();
+        }
+
+        private void ShowError(Exception ex)
+        {
+            status.ForeColor = Theme.Bad;
+            if (ex is OperationCanceledException) { status.Text = "No shared folder was picked. Press Test connection to pick one."; return; }
+            status.Text = FirstPara(ex.Message);
+            statusTip.SetToolTip(status, ex.Message);
+        }
+
+        // Maps the share to a free drive letter. Accepts a bare PC name (then lists its shared folders to pick from),
+        // finds the PC by name even where the rescue USB's own name lookup can't, and explains failures in plain words.
         private string Map()
         {
             Unmap();
             ApplyCompat();
-            string unc = cbUnc.Text.Trim();
-            if (!unc.StartsWith("\\\\") || unc.Length < 5) throw new IOException("Enter the share as \\\\server\\share (two backslashes).");
+            SmbPath p = SmbPath.Parse(cbUnc.Text);
+            if (p == null)
+                throw new IOException("Type the PC or server, like \\\\Ron-pc or \\\\192.168.0.10. The shared folder can be added (\\\\Ron-pc\\Backups) or picked from a list.");
+            string user = txtUser.Text.Trim(), pass = txtPass.Text;
+
+            string host = p.Host;
+            SmbFinder.Resolved r = Busy("Looking for " + host + " on the network...", delegate { return SmbFinder.Resolve(host); });
+            if (r.Address == null)
+                throw new IOException("Could not find a PC called \"" + host + "\" on this network. Check the name (on that PC: Settings > System > About), " +
+                                      "type its IP address instead, or press Find PCs to see which PCs share files here." +
+                                      "\r\n\r\nTried: Windows name lookup (DNS), NetBIOS, LLMNR, mDNS (" + host + ".local) and a scan of this network for file servers. " +
+                                      (SmbFinder.LocalNetworks().Count == 0 ? "This PC has no network address - plug in a cable or connect to WiFi first." : ""));
+            bool isIp = SmbFinder.IsIPv4(host);
+            // Windows itself can't resolve the name here (usual in the rescue USB): connect to the address found instead.
+            string target = r.OsCanResolve ? host : r.Address.ToString();
+            string where = isIp ? host : host + " (" + r.Address + ")";
+
+            if (p.Share.Length == 0)
+            {
+                p.Share = PickShare(host, target, where, user, pass);
+                cbUnc.Text = p.Unc;
+            }
+
             char L = FreeLetter();
             if (L == '\0') throw new IOException("No free drive letter is available to map the share.");
+            string unc = p.Build(target);
             string args = "use " + L + ": \"" + unc + "\"";
-            if (txtPass.TextLength > 0) args += " \"" + txtPass.Text + "\"";
-            if (txtUser.TextLength > 0) args += " /user:\"" + txtUser.Text.Trim() + "\"";
+            if (pass.Length > 0) args += " \"" + pass + "\"";
+            if (user.Length > 0) args += " /user:\"" + user + "\"";
             args += " /persistent:no";
             StringBuilder o = new StringBuilder();
-            int rc = Proc.Run(NetExe, args, null, null, o);
+            int rc = Busy("Connecting to " + p.Unc + (target != host ? " at " + r.Address : "") + "...",
+                          delegate { return Proc.Run(NetExe, args, null, null, o); });
             if (rc != 0)
             {
                 string outText; lock (o) outText = o.ToString();
@@ -402,10 +468,109 @@ namespace DriveCloner
                 string extra = chkCompat.Checked ? "" :
                     "\r\n\r\nFor an old NAS that uses guest access (or blocks with a security-policy / guest message), " +
                     "tick \"Allow older / insecure servers\" and try again.";
-                throw new IOException((tail.Length > 0 ? tail : "net use failed (code " + rc + ").") + NetUseHint(outText) + extra);
+                throw new IOException(NetUseHint(outText, p, where, user) +
+                                      "\r\n\r\nWindows said: " + (tail.Length > 0 ? tail : "net use failed (code " + rc + ").") + extra);
             }
             mappedLetter = L.ToString();
+            foundAt = target != host ? " - found at " + r.Address + " (" + r.Via + ")" : "";
             return mappedLetter;
+        }
+
+        // Only a PC was given: sign in to it and let the user pick one of its shared folders (or take the only one).
+        private string PickShare(string host, string target, string where, string user, string pass)
+        {
+            List<string> shares;
+            try
+            {
+                shares = Busy("Signing in to " + where + " and listing its shared folders...", delegate
+                {
+                    string err = SmbFinder.SignIn(target, user, pass);
+                    if (err != null) throw new IOException("SIGNIN\n" + err);
+                    try { return SmbFinder.ListShares(target); }
+                    finally { SmbFinder.SignOut(target); }
+                });
+            }
+            catch (Exception ex) { throw new IOException(ListError(ex, where, user)); }
+            if (shares.Count == 1) return shares[0];
+            if (shares.Count == 0)
+                throw new IOException("Signed in to " + where + ", but it shares no folders this account can use. On that PC: right-click the folder > " +
+                                      "Properties > Sharing > Share..., add the user, then try again.");
+            string pick = PickFromList("Pick the shared folder", "Shared folders on " + where + ":", shares.ToArray(), shares[0]);
+            if (pick == null) throw new OperationCanceledException();
+            return pick;
+        }
+
+        private string ListError(Exception ex, string where, string user)
+        {
+            string m = ex.Message ?? "";
+            if (m.StartsWith("SIGNIN\n"))
+            {
+                string net = m.Substring(7);
+                return NetUseHint(net, null, where, user) + "\r\n\r\nWindows said: " + net;
+            }
+            if (m == "ACCESS")
+                return "Signed in to " + where + ", but it won't list its shared folders for this account. Type the folder name too, like \\\\" +
+                       where.Split(' ')[0] + "\\Backups.";
+            return "Found " + where + ", but could not list its shared folders. Type the folder name too, like \\\\" + where.Split(' ')[0] +
+                   "\\Backups.\r\n\r\n" + m;
+        }
+
+        // Small list picker used for shares and for the PCs found on the network. Returns null when cancelled.
+        private string PickFromList(string title, string prompt, object[] items, object selected)
+        {
+            using (Form f = new Form())
+            {
+                f.Text = "DriveCloner - " + title;
+                f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false;
+                f.StartPosition = FormStartPosition.CenterParent; f.ClientSize = new Size(380, 290);
+                Label l = new Label(); l.Text = prompt; l.SetBounds(12, 10, 356, 18);
+                ListBox lb = new ListBox(); lb.SetBounds(12, 32, 356, 206); lb.IntegralHeight = false;
+                lb.Items.AddRange(items);
+                if (selected != null) lb.SelectedItem = selected;
+                if (lb.SelectedIndex < 0 && lb.Items.Count > 0) lb.SelectedIndex = 0;
+                Button ok = new FluentButton(); ok.Text = "OK"; ok.SetBounds(196, 248, 82, 30); ok.DialogResult = DialogResult.OK;
+                Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(286, 248, 82, 30); cancel.DialogResult = DialogResult.Cancel;
+                lb.DoubleClick += delegate { if (lb.SelectedItem != null) { f.DialogResult = DialogResult.OK; f.Close(); } };
+                f.Controls.AddRange(new Control[] { l, lb, ok, cancel });
+                f.AcceptButton = ok; f.CancelButton = cancel;
+                Theme.Apply(f);
+                if (f.ShowDialog(this) != DialogResult.OK || lb.SelectedItem == null) return null;
+                return lb.SelectedItem.ToString();
+            }
+        }
+
+        // Find PCs: scans this network for PCs/NAS boxes that share files and fills in the one picked.
+        private void FindPcs()
+        {
+            try
+            {
+                if (SmbFinder.LocalNetworks().Count == 0)
+                {
+                    status.ForeColor = Theme.Bad;
+                    status.Text = "This PC has no network address yet - plug in a cable or connect to WiFi first.";
+                    return;
+                }
+                List<SmbServer> found = Busy("Looking for PCs that share files on this network (a few seconds)...",
+                                             delegate { return SmbFinder.FindServers(4000); });
+                if (found.Count == 0)
+                {
+                    status.ForeColor = Theme.Warn;
+                    status.Text = "No PCs that share files answered on this network. Check the other PC is on, on the same network, " +
+                                  "and that file sharing is turned on (and allowed through its firewall).";
+                    return;
+                }
+                object[] items = found.ToArray();
+                string pick = PickFromList("Find PCs", "PCs and NAS boxes that share files on this network:", items, null);
+                if (pick == null) return;
+                SmbServer s = found.Find(delegate(SmbServer x) { return x.ToString() == pick; });
+                if (s == null) return;
+                Unmap();
+                cbUnc.Text = "\\\\" + (s.Name.Length > 0 ? s.Name : s.Address.ToString());
+                status.ForeColor = Theme.Sub;
+                status.Text = "Picked " + s + ". Enter the user name and password for it, then press Test connection to pick the shared folder.";
+                txtUser.Focus();
+            }
+            catch (Exception ex) { ShowError(ex); }
         }
 
         // When "allow older / insecure servers" is ticked, relax the SMB client so an old NAS that uses unauthenticated
@@ -423,28 +588,42 @@ namespace DriveCloner
             catch (Exception) { }
         }
 
-        // Turns a raw "System error NN" from net.exe into actionable advice (above all error 67 in WinPE).
-        private static string NetUseHint(string netOutput)
+        // Turns a raw "System error NN" from net.exe into a plain sentence (shown first), naming the PC and share.
+        // p may be null (signing in to the PC itself, before a share is known).
+        internal static string NetUseHint(string netOutput, SmbPath p, string where, string user)
         {
             string t = netOutput ?? "";
+            string pc = string.IsNullOrEmpty(where) ? "the server" : where;
+            string host = p != null ? p.Host : pc.Split(' ')[0];
             if (t.IndexOf("error 67", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 t.IndexOf("network name cannot be found", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "\r\n\r\nError 67 = the server or share name could not be found. Try:\r\n" +
-                       "  - use the server's IP ADDRESS, e.g. \\\\192.168.1.10\\share  (name lookup often fails in the rescue environment)\r\n" +
-                       "  - check the SHARE name is exactly right (the shared name, not a local folder path)\r\n" +
-                       "  - make sure this PC is on the network (has an IP) - plug in Ethernet, or use \"Load this PC's drivers\" / \"Connect to WiFi\" first.";
-            if (t.IndexOf("error 53", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "\r\n\r\nError 53 = the network path was not found. The server is unreachable - check it is on and on the same network, " +
-                       "allow File and Printer Sharing through its firewall, and try its IP address.";
+                return p != null && p.Share.Length > 0
+                    ? "Found " + pc + ", but it has no shared folder called \"" + p.Share + "\"" + (p.Rest.Length > 0 ? " (or no folder \"" + p.Rest + "\" in it)" : "") +
+                      ". Type just \\\\" + host + " and press Test connection to pick from its shared folders."
+                    : "Found " + pc + ", but it did not accept the connection. Make sure file sharing is turned on there.";
+            if (t.IndexOf("error 53", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("error 64", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                t.IndexOf("error 1231", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("error 121", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Found " + pc + ", but it does not answer for file sharing. Check that it is on, that a folder is shared, and that its " +
+                       "firewall allows \"File and Printer Sharing\" (on Windows: set the network to Private).";
             if (t.IndexOf("error 1219", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "\r\n\r\nError 1219 = you already have a connection to that server with different credentials. " +
-                       "Disconnect it first (net use * /delete) or reuse the same account.";
+                return "This PC is already connected to " + pc + " with a different user name. Use the same account, or restart the rescue USB.";
             if (t.IndexOf("error 1326", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 t.IndexOf("error 86", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 t.IndexOf("error 5 ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                t.IndexOf("error 2242", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                t.IndexOf("error 1327", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                t.IndexOf("error 1331", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 t.IndexOf("access is denied", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "\r\n\r\nThat looks like a sign-in problem - check the username (try SERVER\\user or user@domain) and the password.";
-            return "";
+                return "Found " + pc + ", but it did not accept that user name and password." +
+                       (string.IsNullOrEmpty(user) ? " Enter the user name and password of an account on that PC."
+                        : user.IndexOf('\\') < 0 && user.IndexOf('@') < 0 ? " Check them, or try " + host + "\\" + user + " (an account on that PC) or your Microsoft account email." : " Check them.");
+            if (t.IndexOf("error 1272", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("guest", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Found " + pc + ", but it only allows guest (no password) access, which Windows blocks. Enter a user name and password, " +
+                       "or tick \"Allow older / insecure servers\" for an old NAS.";
+            if (t.IndexOf("error 58", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("error 50", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Found " + pc + ", but it speaks an old file-sharing version (SMB1) this PC won't use. Turn on SMB2/3 on that device, " +
+                       "or tick \"Allow older / insecure servers\".";
+            return "Could not connect to " + (p != null ? p.Unc : pc) + ".";
         }
 
         private void Test()
@@ -455,13 +634,11 @@ namespace DriveCloner
                 long free = -1;
                 try { free = new DriveInfo(L + ":\\").AvailableFreeSpace; } catch (Exception) { }
                 status.ForeColor = Theme.Ok;
-                status.Text = "Connected OK (mapped " + L + ":)." + (free >= 0 ? " Free space there: " + Util.Size(free) + "." : "");
+                status.Text = "Connected to " + cbUnc.Text.Trim() + foundAt + ". Mapped as " + L + ":." +
+                              (free >= 0 ? " Free space there: " + Util.Size(free) + "." : "");
+                statusTip.SetToolTip(status, "");
             }
-            catch (Exception ex)
-            {
-                status.ForeColor = Theme.Bad;
-                status.Text = "Could not connect: " + ex.Message.Split('\r', '\n')[0];
-            }
+            catch (Exception ex) { ShowError(ex); }
         }
 
         private bool Commit()
@@ -479,12 +656,7 @@ namespace DriveCloner
                 SaveShare();
                 return true;
             }
-            catch (Exception ex)
-            {
-                status.ForeColor = Theme.Bad;
-                status.Text = "Could not connect: " + ex.Message.Split('\r', '\n')[0];
-                return false;
-            }
+            catch (Exception ex) { ShowError(ex); return false; }
         }
     }
 
