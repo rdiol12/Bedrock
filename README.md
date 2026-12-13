@@ -258,6 +258,28 @@ folders. The scanned drive is only read: nothing on it changes.
 CI checks it on real Windows: an NTFS, a FAT32 and an exFAT drive get files that are then deleted, and
 `DriveCloner.exe /undelete-selftest <drive> <expected> <log>` must find each one and get it back byte for byte.
 
+## Will it run on this PC? (checked before every restore)
+
+Before **Restore** writes anything, DriveCloner reads what is in the backup and what this PC has, and shows a
+checklist (green = fine, yellow = read this, red = blocked):
+
+- **The backup:** a `.wim`/`.esd` is read from its own XML (edition, Windows version, x64/ARM64, size) without
+  mounting; a whole-drive `.img`/`.vhd` from its partition table (GPT/MBR, EFI partition, Linux) and the registry
+  inside it (Windows version, CPU type).
+- **This PC:** firmware (UEFI or legacy BIOS), Secure Boot, TPM (Win32_Tpm, or the TPM's ACPI device when the rescue
+  USB has no TPM driver), CPU and its type (x64 / ARM64, also when the app runs emulated), RAM, SSE4.2/POPCNT, and
+  storage/network devices that have no driver.
+- **Rules:** Windows 11 (TPM 2.0, UEFI + Secure Boot capable, a CPU on Microsoft's list, 4 GB RAM, 64 GB drive),
+  Windows 10 / Server / 7 minimums, 24H2 and Server 2025 need SSE4.2/POPCNT, and the drive must fit the backup.
+- **Blocked (red):** wrong CPU type (x64 Windows on an ARM PC or the other way round), drive too small, a layout this
+  PC's firmware cannot start (a UEFI/GPT drive on a legacy-BIOS PC, 32-bit Windows on UEFI), 24H2 on a CPU without
+  POPCNT. Windows 11's own rules (TPM, Secure Boot, CPU list, RAM) are yellow: Windows runs, unsupported.
+- A target drive on USB / SD / a virtual disk file is going into another PC, so this PC's firmware/TPM/CPU are only
+  shown, not enforced; the size still is.
+
+**Restore > Check this PC** (and *All tools > Will it run on this PC?*) shows the same list without restoring; with no
+backup chosen it checks this PC for Windows 11.
+
 ## Restoring to a different PC (driver swap)
 
 A Windows restored or cloned from another PC often stops with **INACCESSIBLE_BOOT_DEVICE** on new

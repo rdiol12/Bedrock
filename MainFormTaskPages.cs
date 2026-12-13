@@ -280,6 +280,9 @@ namespace DriveCloner
             btnRsStart.Text = "Restore";
             btnRsStart.Click += delegate { StartRestore(); };
             rsPage.Bar.AddRight(btnRsStart, 150);
+            btnRsPcCheck.Text = "Check this PC";
+            btnRsPcCheck.Click += delegate { StartPcCheck(); };
+            rsPage.Bar.AddLeft(btnRsPcCheck, 150);
 
             UpdateRestoreMode(false);
             return page;

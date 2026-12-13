@@ -6317,12 +6317,24 @@ namespace DriveCloner
             //  - specialized/not sysprepped -> tied to its original PC (duplicate SID / driver / activation issues
             //    if put on a different machine). The detection runs as a quick job; the restore is launched from its
             //    success callback (by then the detect job has cleared, so a new job can start).
+            // Also read what is in the backup (Windows version, CPU type, size, drive layout) and this PC (firmware,
+            // TPM, CPU, RAM, drivers): the checklist (MainFormRequirements.cs) is shown before anything is written,
+            // and a red item - wrong CPU type, drive too small, a layout this PC cannot start - blocks the restore.
+            WimEdition edition = null;
+            if (isWim && !path.EndsWith(".swm", StringComparison.OrdinalIgnoreCase)) { LoadEditions(path, true); edition = cbRsEdition.SelectedItem as WimEdition; }
             restoreSysprep = null;
+            restoreOs = null; restorePc = null;
             StartOp(
-                delegate(Job j) { restoreSysprep = ReadImageSysprep(j, path); },
+                delegate(Job j)
+                {
+                    try { restoreOs = ImageOsOf(path, edition); } catch (Exception) { restoreOs = null; }
+                    restoreSysprep = ReadImageSysprep(j, path);
+                    j.Begin("Checking that this PC meets the backup's requirements", 0);
+                    try { restorePc = PcCheck.ReadPc(); } catch (Exception ex) { j.Log("PC check: " + ex.Message.Split('\r')[0]); }
+                },
                 delegate
                 {
-                    if (!ConfirmSysprepBeforeRestore(restoreSysprep, Path.GetFileName(path))) return;
+                    if (!ConfirmRequirements(disk, legacy)) return;
                     restoreSwap = chkRsSwap.Checked ? HardwareSwap.ForRestore.Copy() : null;
                     if (isWim) StartApplyWim(path, disk, legacy);
                     else StartRestoreImage(disk, path, legacy);
@@ -6377,34 +6389,6 @@ namespace DriveCloner
             catch (Exception) { return null; }
         }
 
-        // Shows the deployment/sysprep warning before a restore. Returns true to proceed.
-        private bool ConfirmSysprepBeforeRestore(OfflineLogin.SysprepInfo si, string name)
-        {
-            if (si == null || !si.Read)
-                return MessageBox.Show(this,
-                    "Could not determine whether \"" + name + "\" is sysprepped (generalized).\r\n\r\n" +
-                    "If it goes onto a DIFFERENT PC than it came from and it is NOT generalized, it can cause duplicate-identity " +
-                    "(SID), driver, activation and domain/Intune problems.\r\n\r\nContinue with the restore?",
-                    "DriveCloner - Deployment check", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
-
-            if (si.Sysprepped)
-                return MessageBox.Show(this,
-                    "\"" + name + "\" is GENERALIZED (sysprepped).\r\n\r\n" + si.Summary + "\r\n\r\n" +
-                    "It is safe to deploy to DIFFERENT hardware - the first boot runs Windows setup (OOBE) and re-detects the hardware.\r\n\r\n" +
-                    "Restore it now?",
-                    "DriveCloner - Ready to deploy", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes;
-
-            return MessageBox.Show(this,
-                "WARNING: \"" + name + "\" is NOT sysprepped - it is SPECIALIZED (tied to the PC it was captured from).\r\n\r\n" + si.Summary + "\r\n\r\n" +
-                "Restoring it onto a DIFFERENT PC can cause:\r\n" +
-                "   - duplicate SID / computer identity (breaks domain join, WSUS, Intune)\r\n" +
-                "   - wrong or missing drivers (it keeps the original PC's drivers)\r\n" +
-                "   - Windows re-activation prompts\r\n\r\n" +
-                "It is best restored onto the SAME machine (or identical hardware). To deploy to many/different PCs, " +
-                "use a GENERALIZED (sysprepped) image instead.\r\n\r\nRestore anyway?",
-                "DriveCloner - NOT generalized", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
-        }
-
         // Reads the deployment/sysprep state of a restore source (disk image or .wim). Returns null if it cannot be
         // determined. Reuses the same no-mount hive reader / throwaway-child attach used by the inspection button.
         private OfflineLogin.SysprepInfo ReadImageSysprep(Job job, string path)
@@ -6453,7 +6437,7 @@ namespace DriveCloner
                     string sw = Path.Combine(mnt, @"Windows\System32\config\SOFTWARE");
                     string sy = Path.Combine(mnt, @"Windows\System32\config\SYSTEM");
                     bool tg = File.Exists(Path.Combine(mnt, @"Windows\System32\Sysprep\Sysprep_succeeded.tag"));
-                    return OfflineLogin.ReadSysprep(job, File.Exists(sw) ? sw : null, File.Exists(sy) ? sy : null, tg);
+                    return ReadSysprepAndOs(job, File.Exists(sw) ? sw : null, File.Exists(sy) ? sy : null, tg);
                 }
                 catch (Exception ex) { job.Log("Sysprep check skipped: " + ex.Message.Split('\r')[0]); return null; }
                 finally
@@ -6473,7 +6457,7 @@ namespace DriveCloner
                     job.Log("Reading the registry directly from the image (nothing is mounted)...");
                     string sam, sys, sw;
                     ImageHiveReader.ExtractHives(path, outDir, out sam, out sys, out sw, true);
-                    return OfflineLogin.ReadSysprep(job, sw, sys, false);
+                    return ReadSysprepAndOs(job, sw, sys, false);
                 }
                 catch (Exception ex) { job.Log("Sysprep check skipped: " + ex.Message.Split('\r')[0]); return null; }
                 finally { try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch (Exception) { } }
@@ -6511,7 +6495,7 @@ namespace DriveCloner
                 string sw = Path.Combine(root, @"Windows\System32\config\SOFTWARE");
                 string sy = Path.Combine(root, @"Windows\System32\config\SYSTEM");
                 bool tg = File.Exists(Path.Combine(root, @"Windows\System32\Sysprep\Sysprep_succeeded.tag"));
-                return OfflineLogin.ReadSysprep(job, File.Exists(sw) ? sw : null, File.Exists(sy) ? sy : null, tg);
+                return ReadSysprepAndOs(job, File.Exists(sw) ? sw : null, File.Exists(sy) ? sy : null, tg);
             }
             catch (Exception ex) { job.Log("Sysprep check skipped: " + ex.Message.Split('\r')[0]); return null; }
             finally
