@@ -75,6 +75,7 @@ namespace DriveCloner
         {
             List<ToolEntry> l = new List<ToolEntry>();
             l.Add(Feature(Backup, "Back up a drive", "backup", Icons.Green, "page:Back up a drive", "Save a whole drive, or just Windows, into one file"));
+            l.Add(Feature(Backup, "Capture this PC", "image", Icons.Teal, "page:Capture this PC", "Save this PC's Windows into a .wim to put on other PCs"));
             l.Add(Feature(Backup, "Scheduled backups", "clock", Icons.Teal, "page:Scheduled backups", "Back up automatically on a schedule"));
             l.Add(Feature(Backup, "Restore a backup", "restore", Icons.Orange, "page:Restore a backup", "Put a backup back onto a drive"));
             l.Add(Feature(Backup, "Will it run on this PC?", "chip", Icons.Orange, "action:pccheck", "Check this PC against a backup, or Windows 11"));

@@ -272,6 +272,24 @@ folders. The scanned drive is only read: nothing on it changes.
 CI checks it on real Windows: an NTFS, a FAT32 and an exFAT drive get files that are then deleted, and
 `DriveCloner.exe /undelete-selftest <drive> <expected> <log>` must find each one and get it back byte for byte.
 
+## Capture this PC (a .wim to put on this or other PCs)
+
+Start the PC from the DriveCloner boot USB and open **Capture this PC** (left menu, or All tools > Back up). It finds the
+Windows installed on the PC's drives by itself and shows its edition, version, PC name and whether it is generalized
+(sysprepped). Then:
+
+1. **Choose the Windows** (internal drives first; the running Windows is never listed, its files are in use).
+2. **Name the image**: the name is what *Restore a backup* lists in its Edition box; a description is saved with it.
+3. **Choose where to save it**: your boot USB (picked first), any other drive, or a network share with
+   **Network (SMB)...** (PC name or `\\server\share`, user name and password). Pick a folder in the tree, make one with
+   **New folder** (type its name right away), and type the file name.
+4. **Options**: faster or smaller compression, and a checksum next to the file so Restore can check it in a second.
+
+The image is tagged with its edition (`/Flags`), so Windows Setup and *Restore a backup* (with its "will it run on this PC?"
+check) read it like a Microsoft image. If the file is already there you can add this capture to it as a new image.
+A Windows that is not generalized restores best to the same PC or model; **Generalize first...** runs Sysprep on its next
+start, and the next boot of the USB offers to capture it.
+
 ## Will it run on this PC? (checked before every restore)
 
 Before **Restore** writes anything, DriveCloner reads what is in the backup and what this PC has, and shows a

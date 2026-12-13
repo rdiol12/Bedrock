@@ -298,6 +298,28 @@ namespace DriveCloner
             if (writeSidecar) ImageHash.HashAndWriteSidecar(job, wimPath);
         }
 
+        // "Capture this PC": a named image with a description and its edition flag (EditionID, e.g. "Professional"), the
+        // way Microsoft's own install.wim images are tagged. append adds it as a new image to an existing .wim (DISM's
+        // /Append-Image takes no /Flags; the edition is still in the image's own XML).
+        public static void CaptureNamed(Job job, string root, string wimPath, string name, string description, string flags,
+                                        bool smallest, bool append)
+        {
+            string safeName = (name ?? "").Replace("\"", "'").Trim();
+            if (safeName.Length == 0) safeName = "Windows";
+            string desc = (description ?? "").Replace("\"", "'").Trim();
+            string extra = (desc.Length > 0 ? " /Description:\"" + desc + "\"" : "") + CaptureConfigArg(job);
+            if (append)
+                RunDism(job, "/Append-Image /ImageFile:\"" + wimPath + "\" /CaptureDir:" + root + " /Name:\"" + safeName + "\"" +
+                             " /CheckIntegrity" + extra, "Adding this PC's Windows to the WIM as a new image");
+            else
+            {
+                string fl = Regex.Replace(flags ?? "", "[^A-Za-z0-9]", "");
+                RunDism(job, "/Capture-Image /ImageFile:\"" + wimPath + "\" /CaptureDir:" + root + " /Name:\"" + safeName + "\"" +
+                             (fl.Length > 0 ? " /Flags:" + fl : "") + " /Compress:" + (smallest ? "max" : "fast") + " /CheckIntegrity" + extra,
+                             "Capturing this PC's Windows into the WIM");
+            }
+        }
+
         // Exclusion list for captures (temp files, update caches, crash dumps, page/hibernation files...): smaller and
         // faster images. If it cannot be written the capture simply runs with DISM's built-in defaults.
         private static string CaptureConfigArg(Job job)

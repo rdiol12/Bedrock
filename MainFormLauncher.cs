@@ -136,20 +136,15 @@ namespace DriveCloner
             if (job != null && !job.Finished) return;
             if (MessageBox.Show(this,
                     "The Windows on " + root + " was generalized for imaging and is ready to capture.\r\n\r\n" +
-                    "Capture it into a .wim now? DriveCloner opens \"Back up a drive\" set to \"Windows only (.wim)\" for that " +
-                    "partition: choose where to save it (a network share or a USB stick) and start.",
+                    "Capture it into a .wim now? DriveCloner opens \"" + CaptureTitle + "\" with that Windows picked: choose where to " +
+                    "save it (your boot USB, another drive or a network share) and press Capture.",
                     "DriveCloner - capture the generalized Windows", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            TabPage p = FindPage("Back up a drive");
+            TabPage p = FindPage(CaptureTitle);
             if (p != null) tabs.SelectedTab = p;
-            rbBkWim.Checked = true;
-            string letter = root.Substring(0, 2);   // "D:"
-            foreach (object o in cbBkDrive.Items)
-            {
-                // pick the disk, then the partition, whose text mentions that drive letter (best effort)
-                if (o.ToString().IndexOf(letter, StringComparison.OrdinalIgnoreCase) >= 0) { cbBkDrive.SelectedItem = o; break; }
-            }
-            foreach (object o in cbBkPart.Items)
-                if (o.ToString().IndexOf(letter, StringComparison.OrdinalIgnoreCase) >= 0) { cbBkPart.SelectedItem = o; break; }
+            char letter = char.ToUpperInvariant(root[0]);
+            capWant = letter;
+            for (int i = 0; i < capFound.Count && i < capTiles.Count; i++)
+                if (capFound[i].Letter == letter) { capTiles[i].Checked = true; capWant = '\0'; }
             try { File.Delete(Path.Combine(root, NewSid.ImagingFlag)); } catch (Exception) { }   // offer it once
         }
 

@@ -190,6 +190,7 @@ namespace DriveCloner
             tabs.TabPages.Add(BuildHomeTab());
             tabs.TabPages.Add(BuildLauncherTab());
             tabs.TabPages.Add(BuildBackupTab());
+            tabs.TabPages.Add(BuildCaptureTab());
             tabs.TabPages.Add(BuildScheduleTab());
             tabs.TabPages.Add(BuildRestoreTab());
             tabs.TabPages.Add(BuildCloneTab());
@@ -202,6 +203,7 @@ namespace DriveCloner
                 nav.SelectedIndex = tabs.SelectedIndex;
                 lblPage.Text = tabs.SelectedTab == null ? "" : tabs.SelectedTab.Text;
                 if (tabs.SelectedTab != null && tabs.SelectedTab.Text == ScheduleTitle) RefreshSchedules();
+                if (tabs.SelectedTab != null && tabs.SelectedTab.Text == CaptureTitle) FillCaptureDrives(CapFolder);   // a USB stick may have come in
                 if (tabs.SelectedTab != null && tabs.SelectedTab.Text == "Image from a VM" && rbVmHyperV.Checked && !vmsLoaded && job == null)
                 {
                     // Paint the page first: listing the VMs runs PowerShell and can take a while.
@@ -288,6 +290,7 @@ namespace DriveCloner
             nav.Add("home", "Home", Icons.Blue);
             nav.Add("apps", LauncherTitle, Icons.Slate);
             nav.Add("backup", "Back up a drive", Icons.Green);
+            nav.Add("image", CaptureTitle, Icons.Teal);
             nav.Add("clock", "Scheduled backups", Icons.Teal);
             nav.Add("restore", "Restore a backup", Icons.Orange);
             nav.Add("clone", "Copy drive to drive", Icons.Purple);
@@ -1996,10 +1999,13 @@ namespace DriveCloner
         private void StartNewSid() { StartNewSid(false); }
 
         // forImaging: Sysprep then shut down, so the rescue USB can capture the generalized Windows into a .wim.
-        private void StartNewSid(bool forImaging)
+        private void StartNewSid(bool forImaging) { StartNewSid(forImaging, null); }
+
+        // pickedRoot: the Windows to use (like D:\), or null for the one picked on "Recovery & Accounts".
+        private void StartNewSid(bool forImaging, string pickedRoot)
         {
             if (job != null && !job.Finished) { Info("Another operation is still running."); return; }
-            string root = SelectedRecoveryRoot();
+            string root = pickedRoot ?? SelectedRecoveryRoot();
             if (root == null)
             {
                 foreach (TabPage p in tabs.TabPages) if (p.Text == "Recovery & Accounts") { tabs.SelectedTab = p; break; }
@@ -4922,6 +4928,7 @@ namespace DriveCloner
             home.SetDisks(disks);
             FillBackupDrives(bk);
             FillRestoreDrives(rs);
+            RefreshCapture();
             RefreshRecoveryDrives();
             UpdateInfo();
             AppendLog((quiet ? "Drives changed - list updated: " : "Found ") + disks.Count + " drive(s).");
