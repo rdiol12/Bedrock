@@ -141,6 +141,20 @@ After loading drivers it verifies the adapter actually got an IP and reports eit
 `Network ready (wired x.x.x.x)` or exactly what to try next (cable/link light, `net-drivers`,
 USB-Ethernet / phone tether).
 
+### Network shares by PC name
+
+The **Network (SMB)...** dialogs (backup, restore, scheduled backups) take a PC name as well as an IP:
+`\\Ron-pc`, `\\Ron-pc\Backups`, `Ron-pc`, `//Ron-pc/Backups` or `smb://Ron-pc/Backups`. With just the
+PC name, *Test connection* signs in and lists that PC's shared folders to pick from. *Find PCs...* lists
+the PCs and NAS boxes on the network that share files.
+
+WinPE's own name lookup often can't find home PCs by name (the LLMNR/mDNS lookups a normal Windows
+uses aren't there, and home routers' DNS rarely knows PC names). DriveCloner looks the name up itself, all at once: Windows' own lookup (DNS), a
+NetBIOS broadcast, LLMNR, mDNS (`name.local`), and if none answers, a scan of the local network for
+port 445 that asks each server its name over SMB. It then connects by the IP it found. No extra WinPE
+packages are needed. Errors such as "System error 67" are shown as a plain sentence (wrong share
+name, PC not answering, wrong password) with Windows' own text underneath.
+
 ### The `net-drivers` folder
 
 To guarantee wired networking on hardware whose NIC isn't covered above, drop your network card's
