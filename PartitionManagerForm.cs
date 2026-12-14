@@ -28,10 +28,13 @@ namespace DriveCloner
         private readonly Label lblDisk = new Label(), lblFacts = new Label(), lblStatus = new Label(), lblWhat = new Label();
         private readonly Button btnCreate = new FluentButton(), btnFormat = new FluentButton(), btnResize = new FluentButton(),
                                 btnLetter = new FluentButton(), btnDelete = new FluentButton(), btnErase = new FluentButton(),
-                                btnToGpt = new FluentButton(), btnOnline = new FluentButton(), btnRefresh = new FluentButton();
+                                btnToGpt = new FluentButton(), btnOnline = new FluentButton(), btnRefresh = new FluentButton(),
+                                btnActive = new FluentButton();
         private Font titleFont, headFont;
 
-        public PartitionManagerForm(Action<string> log)
+        public PartitionManagerForm(Action<string> log) : this(log, -1, -1L) { }
+
+        private PartitionManagerForm(Action<string> log, int keepDisk, long keepOffset)
         {
             this.log = log;
             Text = "Partition manager";
@@ -68,9 +71,10 @@ namespace DriveCloner
             int x = 16;
             foreach (Button b in new Button[] { btnCreate, btnFormat, btnResize, btnLetter, btnDelete }) { b.SetBounds(x, 400, b == btnLetter ? 120 : 108, 30); x += b.Width + 8; }
             btnErase.Text = "Erase / initialize disk..."; btnToGpt.Text = "Convert to GPT..."; btnOnline.Text = "Bring online";
-            btnErase.SetBounds(16, 438, 200, 30); btnToGpt.SetBounds(224, 438, 150, 30); btnOnline.SetBounds(382, 438, 120, 30);
+            btnActive.Text = "Set active...";
+            btnErase.SetBounds(16, 438, 200, 30); btnToGpt.SetBounds(224, 438, 150, 30); btnActive.SetBounds(382, 438, 110, 30); btnOnline.SetBounds(500, 438, 102, 30);
             right.Controls.AddRange(new Control[] { lblDisk, lblFacts, map, partScroll, lblWhat, btnCreate, btnFormat, btnResize, btnLetter,
-                                                    btnDelete, btnErase, btnToGpt, btnOnline });
+                                                    btnDelete, btnErase, btnToGpt, btnActive, btnOnline });
 
             lblStatus.SetBounds(20, 592, 660, 36); lblStatus.ForeColor = Theme.Sub;
             btnRefresh.Text = "Refresh"; btnRefresh.SetBounds(724, 594, 94, 30);
@@ -84,13 +88,78 @@ namespace DriveCloner
             btnLetter.Click += delegate { DoLetter(); };
             btnDelete.Click += delegate { DoDelete(); };
             btnErase.Click += delegate { DoErase("GPT"); };
+            btnActive.Click += delegate { DoActive(); };
             btnToGpt.Click += delegate { if (disk.Style == "GPT") DoErase("MBR"); else DoToGpt(); };
             btnOnline.Click += delegate { Change("Bringing disk " + disk.Number + " online...", disk, null, PartitionOps.Online(disk), "Disk " + disk.Number + " is online."); };
             btnRefresh.Click += delegate { Reload(-1, -1); };
             FormClosing += delegate(object s, FormClosingEventArgs e) { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
 
             Theme.Apply(this);
-            Reload(-1, -1);
+            Reload(keepDisk, keepOffset);
+        }
+
+        // Opened from a drive on Home: select that disk (and the partition at that offset; -1 = the biggest free space when the
+        // action is "create") and start the action once the window is up. Actions: create, format, resize, letter, delete,
+        // active, erase, wipe (erase + zero every sector), convert, online, or "" to only select.
+        public PartitionManagerForm(Action<string> log, int diskNo, long offset, string action) : this(log, diskNo, offset)
+        {
+            if (disk != null && disk.Number == diskNo && action == "create" && (part == null || !part.IsFree))
+            {
+                PmPart best = null;
+                foreach (PmPart p in disk.Parts) if (p.IsFree && (best == null || p.Size > best.Size)) best = p;
+                if (best != null) { part = best; Refill(); }
+            }
+            if (disk == null || disk.Number != diskNo) { Status("Disk " + diskNo + " is not there any more.", Theme.Bad); return; }
+            if (string.IsNullOrEmpty(action)) return;
+            Shown += delegate { BeginInvoke((MethodInvoker)delegate { Start(action); }); };
+        }
+
+        // Run one action the same way its button does - only when that button is enabled here, so every safety rule holds.
+        private void Start(string action)
+        {
+            Button b = null; MethodInvoker run = null;
+            switch (action)
+            {
+                case "create": b = btnCreate; run = DoCreate; break;
+                case "format": b = btnFormat; run = DoFormat; break;
+                case "resize": b = btnResize; run = DoResize; break;
+                case "letter": b = btnLetter; run = DoLetter; break;
+                case "delete": b = btnDelete; run = DoDelete; break;
+                case "active": b = btnActive; run = DoActive; break;
+                case "erase": b = btnErase; run = delegate { DoErase("GPT"); }; break;
+                case "wipe": b = btnErase; run = delegate { DoErase("GPT", true); }; break;
+                case "convert": b = btnToGpt; run = delegate { if (disk.Style == "GPT") DoErase("MBR"); else DoToGpt(); }; break;
+                case "online": b = btnOnline; run = delegate { btnOnline.PerformClick(); }; break;
+            }
+            if (b == null) return;
+            if (!b.Enabled || !b.Visible) { Info(WhyNot(action)); return; }
+            run();
+        }
+
+        // Why an action cannot run on the selected disk / partition, in words.
+        private string WhyNot(string action)
+        {
+            if (disk == null) return "That drive is not there any more.";
+            bool whole = action == "erase" || action == "wipe" || action == "convert";
+            if (whole && disk.Protected) return "Disk " + disk.Number + " is protected: " + disk.ProtectedWhy.TrimEnd('.') + ". DriveCloner never erases or converts it.";
+            if (disk.IsOffline) return "Windows has disk " + disk.Number + " offline. Bring it online first.";
+            if (disk.IsReadOnly) return "Disk " + disk.Number + " is read-only. Bring it online / clear read-only first.";
+            if (disk.Blank && !whole) return "Disk " + disk.Number + " is not initialized yet. Erase / initialize it first.";
+            if (action == "create") return CreateBlockReason() ?? "There is no free space on disk " + disk.Number + " to create a partition in. Shrink or delete a partition first.";
+            if (part == null || part.IsFree) return "Pick a partition first.";
+            if (part.Protected) return part.Title + " is protected: " + part.ProtectedWhy + ". It is never deleted or formatted here.";
+            if (part.IsExtended) return "That is the extended partition: pick one of the logical drives inside it.";
+            if (action == "active") return ActiveBlockReason() ?? "That cannot be done here.";
+            return "That cannot be done to " + part.Title + ".";
+        }
+
+        private string ActiveBlockReason()
+        {
+            if (disk == null || part == null || part.IsFree) return "Pick a partition first.";
+            if (disk.Style != "MBR") return "Only MBR disks have an active partition. GPT disks start from their EFI system partition instead.";
+            if (part.IsLogical || part.IsExtended) return "Only a primary partition can be active.";
+            if (part.IsActive) return part.Title + " is already the active partition.";
+            return null;
         }
 
         internal List<PmDisk> Disks { get { return disks; } }
@@ -186,6 +255,8 @@ namespace DriveCloner
             btnToGpt.Enabled = d && !disk.Protected && !disk.IsReadOnly && !disk.Blank;
             btnToGpt.Text = d && disk.Style == "GPT" ? "Convert to MBR..." : "Convert to GPT...";
             btnOnline.Visible = d && (disk.IsOffline || disk.IsReadOnly);
+            btnActive.Enabled = usable && p && ActiveBlockReason() == null;
+            btnActive.Visible = d && disk.Style == "MBR";
             btnRefresh.Enabled = !busy;
             lblWhat.ForeColor = Theme.Sub;
             lblWhat.Text = Describe();
@@ -379,7 +450,9 @@ namespace DriveCloner
             }
         }
 
-        private void DoErase(string style0)
+        private void DoErase(string style0) { DoErase(style0, false); }
+
+        private void DoErase(string style0, bool zeros0)
         {
             PmDisk d = disk;
             int n = d.PartitionCount;
@@ -392,12 +465,18 @@ namespace DriveCloner
             dlg.Radio("GPT - for PCs from about 2012 on (UEFI), and any disk over 2 TB", style0 != "MBR");
             RadioButton mbr = dlg.Radio("MBR - for old PCs that start in Legacy / BIOS mode", style0 == "MBR");
             if (d.Size > 2199023255552L) dlg.Hint("MBR can use only the first 2 TB of this " + Util.Size(d.Size) + " disk.", true);
+            double hours = d.Size / (150.0 * 1000 * 1000) / 3600;
+            CheckBox zeros = dlg.Check("Also write zeros over every sector, so no file can ever be recovered (about " +
+                (hours < 1 ? Math.Max(1, (int)(hours * 60)) + " minutes" : hours.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " hours") +
+                " - for a drive you give away or sell)", zeros0);
             using (dlg)
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 string style = mbr.Checked ? "MBR" : "GPT";
-                Change((d.Blank ? "Initializing" : "Erasing") + " disk " + d.Number + " as " + style + "...", d, null, PartitionOps.Erase(d, style),
-                       "Disk " + d.Number + " is now an empty " + style + " disk.");
+                bool z = zeros.Checked;
+                Change((d.Blank ? "Initializing" : z ? "Wiping (writing zeros over)" : "Erasing") + " disk " + d.Number + " as " + style + "..." +
+                       (z ? " This takes a long time - leave this window open." : ""), d, null, PartitionOps.Erase(d, style, z),
+                       "Disk " + d.Number + " is now an empty " + style + " disk" + (z ? ", every sector overwritten." : "."));
             }
         }
 
@@ -415,6 +494,21 @@ namespace DriveCloner
                 if (keep.Checked) { ConvertToGptDisk = d.Number; DialogResult = DialogResult.OK; Close(); return; }
             }
             DoErase("GPT");
+        }
+
+        private void DoActive()
+        {
+            PmDisk d = disk; PmPart p = part;
+            string why = ActiveBlockReason();
+            if (why != null) { Info(why); return; }
+            PmDialog dlg = new PmDialog("Set " + p.Title + " active", Where(p) + ". Old PCs (Legacy / BIOS mode) start from the active partition of a disk. " +
+                "The partition that is active now stops being it.", "Set active");
+            dlg.Hint("If the partition has no boot files, a Legacy PC will not start from this disk. Tools > Repair Windows startup puts them there.", true);
+            using (dlg)
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                Change("Setting " + p.Title + " active...", d, p, PartitionOps.SetActive(d, p), p.Title + " is now the active partition of disk " + d.Number + ".");
+            }
         }
 
         private void Info(string text) { MessageBox.Show(this, text, "Partition manager", MessageBoxButtons.OK, MessageBoxIcon.Information); }
@@ -468,7 +562,8 @@ namespace DriveCloner
                 int x = r.X + Theme.S(54), w = r.Right - x - Theme.S(6);
                 Theme.Write(g, "Disk " + d.Number + "  " + (d.Name.Length > 0 ? d.Name : "Unknown drive"), bold, t.Text, new Rectangle(x, r.Y + Theme.S(6), w, Theme.S(18)), false);
                 Theme.Write(g, Util.Size(d.Size) + "  -  " + (d.Blank ? "not initialized" : d.Style) + "  -  " + d.Bus, Font, t.Sub, new Rectangle(x, r.Y + Theme.S(24), w, Theme.S(18)), false);
-                string tag = d.Protected ? (d.ProtectedWhy.IndexOf("DriveCloner") >= 0 ? "DriveCloner runs from it - protected" : "This PC's Windows - protected")
+                string tag = d.Protected ? (d.ProtectedWhy.IndexOf("DriveCloner") >= 0 ? "DriveCloner runs from it - protected"
+                                       : d.ProtectedWhy.IndexOf("rescue USB") >= 0 ? "Rescue USB - protected" : "This PC's Windows - protected")
                            : d.IsOffline ? "Offline" : d.Blank ? "Needs initializing" : d.PartitionCount + " partition(s)";
                 Theme.Write(g, tag, Font, d.Protected || d.IsOffline || d.Blank ? t.Warn : t.Sub, new Rectangle(x, r.Y + Theme.S(42), w, Theme.S(18)), false);
             }

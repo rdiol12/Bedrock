@@ -53,13 +53,15 @@ namespace DriveCloner
         }
 
         // Copies each picked file/folder into dest (a folder keeps its name: dest\Documents\...).
-        public static void CopyOut(Job job, List<string> items, string dest, bool skipExisting)
+        public static void CopyOut(Job job, List<string> items, string dest, bool skipExisting) { CopyOut(job, items, dest, skipExisting, "the backup"); }
+
+        public static void CopyOut(Job job, List<string> items, string dest, bool skipExisting, string from)
         {
             job.ShowBytes = true;
             job.Begin("Counting what to copy", 0);
             long total = 0;
             foreach (string i in items) { long n = SizeOf(i, 20000); if (n > 0) total += n; }
-            job.Begin("Copying files out of the backup", total);
+            job.Begin("Copying files out of " + from, total);
             job.Note("Copied to", dest);
             Directory.CreateDirectory(dest);
             string robo = Path.Combine(Environment.SystemDirectory, "robocopy.exe");
@@ -161,9 +163,14 @@ namespace DriveCloner
         public bool SkipExisting;
         public bool KeepOpen;      // the user handed it to Explorer: leave the backup open
 
-        public FileRestoreForm(string title, List<KeyValuePair<string, string>> roots)
+        private readonly bool live;   // browsing a real drive (Home > Browse files), not an opened backup
+
+        public FileRestoreForm(string title, List<KeyValuePair<string, string>> roots) : this(title, roots, false) { }
+
+        public FileRestoreForm(string title, List<KeyValuePair<string, string>> roots, bool liveDrive)
         {
-            Text = "Restore files - " + title;
+            live = liveDrive;
+            Text = (live ? "Browse files - " : "Restore files - ") + title;
             Font = new Font(Theme.FontName, Ui.Pt(9f));
             FormBorderStyle = FormBorderStyle.Sizable;
             MinimizeBox = false; ShowInTaskbar = false;
@@ -172,7 +179,8 @@ namespace DriveCloner
             MinimumSize = new Size(640, 420);
 
             Label lt = new Label();
-            lt.Text = "Tick the files and folders to get back, then press \"Restore selected...\". The backup is read-only - nothing in it can change.";
+            lt.Text = live ? "Look through the drive, tick the files and folders you want, then press \"Copy selected...\" and pick where they go. Nothing on this drive is changed."
+                           : "Tick the files and folders to get back, then press \"Restore selected...\". The backup is read-only - nothing in it can change.";
             lt.SetBounds(12, 10, 876, 18); lt.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; lt.AutoEllipsis = true;
             lt.ForeColor = Theme.Sub;
 
@@ -214,10 +222,10 @@ namespace DriveCloner
             {
                 try { Process.Start("explorer.exe", "\"" + (current ?? roots[0].Key) + "\""); KeepOpen = true; } catch (Exception) { }
             };
-            btnCopy.Text = "Restore selected..."; ((FluentButton)btnCopy).Primary = true;
+            btnCopy.Text = live ? "Copy selected..." : "Restore selected..."; ((FluentButton)btnCopy).Primary = true;
             btnCopy.SetBounds(612, 516, 150, 32); btnCopy.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnCopy.Click += delegate { Restore(); };
-            Button close = new FluentButton(); close.Text = "Close backup"; close.DialogResult = DialogResult.Cancel;
+            Button close = new FluentButton(); close.Text = live ? "Close" : "Close backup"; close.DialogResult = DialogResult.Cancel;
             close.SetBounds(770, 516, 118, 32); close.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
 
             Controls.AddRange(new Control[] { lt, lblPath, txtFind, find, tree, list, lblSel, chkSkip, explorer, btnCopy, close });
@@ -437,7 +445,8 @@ namespace DriveCloner
             {
                 if ((Destination.TrimEnd('\\') + "\\").StartsWith(r.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                 {
-                    MessageBox.Show(this, "That folder is inside the opened backup, which is read-only. Pick a folder on another drive.", "DriveCloner");
+                    MessageBox.Show(this, live ? "That folder is on the drive you are copying from. Pick a folder on another drive, a USB stick or a network share."
+                                               : "That folder is inside the opened backup, which is read-only. Pick a folder on another drive.", "DriveCloner");
                     return;
                 }
             }

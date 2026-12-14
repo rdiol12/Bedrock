@@ -404,6 +404,8 @@ window in the rescue USB.
 ## Partition manager
 
 Tools > **Partition manager** shows every drive's partitions as a map and a list, and can create, format, resize (shrink / grow), re-letter and delete partitions, erase or initialize a disk, and switch a disk between MBR and GPT. Windows' own `diskpart` does every change, each only after you confirm it (deleting, formatting and erasing ask you to type a word). The disk is read again just before a change and nothing happens if it was swapped. Partitions of the running Windows and the drive DriveCloner runs from can't be deleted or formatted. MBR to GPT keeping the files uses `mbr2gpt` (disks with Windows on them only); any other conversion erases the disk, because Windows has no tool that keeps the data.
+
+**From Home:** click a drive (or one partition in its bar) on the Home page for a menu: browse and copy files out (an in-app file browser, since the rescue USB has no Explorer), open in File Explorer, format, change drive letter, resize, set active (MBR), delete, create a partition in free space, back up, copy to another drive, check health, convert MBR/GPT, reset (erase) the disk, or wipe it securely (`clean all` writes zeros over every sector). Every disk change opens the partition manager on that drive with the same confirmations. Locked actions stay in the menu greyed out with the reason: the disk with this PC's running Windows and, in the rescue USB, the stick it started from (it holds `DriveClonerPE.iso`) are never erased, formatted or deleted.
 ## RAM test
 
 Boot USB > **RAM test...** puts [MemTest86+](https://memtest.org/) (free, GPL v2) on the Ventoy boot USB as an ISO, after checking it against memtest.org's SHA-256 list. Boot any PC from the USB and pick it from the menu. It works in UEFI and Legacy mode, though you may need to turn Secure Boot off for the test. On a normal Windows the same window starts Windows Memory Diagnostic (`mdsched`) and shows its last result.
@@ -534,6 +536,7 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 | `pe-builder/Win10XPE/` | DriveCloner plugin + installer for a Win10XPE (real Explorer) rescue USB. |
 | `app.manifest`, `app.ico` | Application manifest and icon. |
 | `PartitionManager.cs`, `PartitionManagerForm.cs` | Partition manager: disk layout from Storage WMI, changes through diskpart. |
+| `MainFormHomeDrives.cs` | Home > click a drive: runs the menu's actions (partition manager, file browser, backup/copy pages, health). |
 | `MemTest.cs` | RAM test: MemTest86+ on the boot USB, Windows Memory Diagnostic. |
 | `Vault.cs`, `MainFormVault.cs` | Encrypted vault backups/restores through restic. |
 | `OfflineRegistry.cs`, `RegFile.cs` | Offline registry: hive loading, journaled writes with undo, hive backups, `.reg` files. |

@@ -174,6 +174,12 @@ namespace DriveCloner
                 d.Parts.Add(p);
             }
 
+            // In the rescue USB: the stick it started from (it holds DriveClonerPE.iso) is the user's way back in - keep it.
+            if (pe)
+                foreach (PmDisk d in disks)
+                    foreach (PmPart p in d.Parts)
+                        if (!p.Protected && p.Letter != '\0' && IsRescueStick(p.Letter)) { p.Protected = true; p.ProtectedWhy = "it is the rescue USB this PC started from"; }
+
             foreach (PmDisk d in disks)
             {
                 foreach (PmPart p in d.Parts)
@@ -182,6 +188,12 @@ namespace DriveCloner
             }
             disks.Sort(delegate(PmDisk a, PmDisk b) { return a.Number.CompareTo(b.Number); });
             return disks;
+        }
+
+        // A drive holding DriveCloner's rescue image: the boot USB the rescue started from.
+        public static bool IsRescueStick(char letter)
+        {
+            try { return File.Exists(letter + @":\DriveClonerPE.iso"); } catch (Exception) { return false; }
         }
 
         // Mark logical partitions and fill the gaps between partitions with free-space entries.
@@ -366,10 +378,17 @@ namespace DriveCloner
             return s;
         }
 
-        public static string Erase(PmDisk d, string style)
+        public static string Erase(PmDisk d, string style) { return Erase(d, style, false); }
+
+        // zeros: "clean all" writes zeros over every sector (hours on a big drive) so old files cannot be recovered.
+        public static string Erase(PmDisk d, string style, bool zeros)
         {
-            return Sel(d, null) + "online disk noerr\r\nattributes disk clear readonly noerr\r\nclean\r\nconvert " + style.ToLowerInvariant() + "\r\n";
+            return Sel(d, null) + "online disk noerr\r\nattributes disk clear readonly noerr\r\n" + (zeros ? "clean all" : "clean") +
+                   "\r\nconvert " + style.ToLowerInvariant() + "\r\n";
         }
+
+        // MBR only: the partition old (Legacy / BIOS) PCs start from. diskpart clears the flag on the others.
+        public static string SetActive(PmDisk d, PmPart p) { return Sel(d, p) + "active\r\n"; }
 
         public static string Online(PmDisk d) { return Sel(d, null) + "online disk\r\nattributes disk clear readonly noerr\r\n"; }
 
