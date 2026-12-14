@@ -79,10 +79,9 @@ WALKS = {
         ("12-task-copy", "Copy drive to drive: sector by sector, straight across", [243, 345]),
     ],
     "home-drive-menu": [
-        ("07-app-from-taskbar", "Home lists every drive and its partitions", None),
-        ("home-partition-menu", "Click a partition: browse files, format, letter, resize, delete...", [480, 302]),
-        ("home-disk-menu", "Click a drive: back it up, copy it, check health, convert, wipe...", [420, 227]),
-        ("home-browse-files", "Browse and copy files off any drive, even when Windows won't start", "key:Enter"),
+        ("home-partition-menu", "Click a partition: browse files, format, letter, resize, delete...", None),
+        ("home-disk-menu", "Click a drive: back it up, copy it, check health, initialize, wipe...", [420, 227]),
+        ("home-browse-files", "Browse and copy files off any drive, even when Windows won't start", [480, 302]),
     ],
     "fix-windows-offline": [
         ("14-regpol-start-search", "Fix the installed Windows without starting it: search \"group policy\"", None),
