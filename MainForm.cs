@@ -2291,7 +2291,7 @@ namespace DriveCloner
                 {
                     j.Begin(pw == null ? "Blanking the password" : "Setting the password", 0);
                     j.Log((pw == null ? "Blanking" : "Setting") + " the password for " + name + " (RID " + rid + ") on " + root + "...");
-                    HiveHashExtractor.SetPassword(samPath, sysPath, rid, pw);
+                    OfflineLogin.SetOfflinePassword(j, root, rid, pw, name);   // creates the hash slot when the account had no password
                     j.Summary = (pw == null ? "The password for \"" + name + "\" was blanked" : "The password for \"" + name + "\" was set") +
                         " on the offline Windows at " + root + ". The original SAM was backed up (SAM.<time>.bak). Boot it and sign in" +
                         (pw == null ? " with a blank password." : " with the new password.");
@@ -2817,10 +2817,9 @@ namespace DriveCloner
                 StartOp(delegate(Job j)
                 {
                     j.Begin("Setting offline password", 0);
-                    HiveHashExtractor.SetPassword(samPath, sysPath, rid, newPw);   // SAM backed up to SAM.<stamp>.bak first
+                    OfflineLogin.SetOfflinePassword(j, root, rid, newPw, username);   // grows the hash slot if the account had none; SAM backed up first
                     j.Summary = "Password set for '" + username + "' (RID " + rid + ") on the offline Windows at " + root +
-                                ". The original SAM was backed up (SAM.<time>.bak). Setting (not blanking) needs an existing " +
-                                "password slot - if it failed, blank it with \"Reset Offline Password...\" instead.";
+                                ". The original SAM was backed up (SAM.<time>.bak). Boot that Windows and sign in with the new password.";
                 }, delegate { AuditAndPopulateLocalUsers(false); });
                 return;
             }

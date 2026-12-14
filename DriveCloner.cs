@@ -92,6 +92,18 @@ namespace DriveCloner
             if (Array.Exists(args, delegate(string a) { return a.Equals("/offreg-selftest", StringComparison.OrdinalIgnoreCase); }))
                 return OfflineSelfTest.RunCli(args);
 
+            // "/setpw-selftest <work folder> <log>": offline "Set password" on a real SAM (CI, elevated).
+            if (Array.Exists(args, delegate(string a) { return a.Equals("/setpw-selftest", StringComparison.OrdinalIgnoreCase); }))
+                return SetPwSelfTest.RunCli(args);
+
+            // "/setpw-boottest": in the booted rescue USB, run the offline Set/remove-admin flow against an attached
+            // disk that carries the DC_SETPW_BOOTTEST.flag marker (CI PE boot test). No flag -> does nothing.
+            if (Array.Exists(args, delegate(string a) { return a.Equals("/setpw-boottest", StringComparison.OrdinalIgnoreCase); }))
+            {
+                try { Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); SetPwBootTest.RunIfFlagged(); } catch (Exception) { }
+                return 0;
+            }
+
             // "/desktop": the rescue USB's Windows-style desktop (taskbar, Start menu, icons). startnet.cmd starts it.
             if (Array.Exists(args, delegate(string a) { return a.Equals("/desktop", StringComparison.OrdinalIgnoreCase); }))
                 return RescueDesktop.Run(args);

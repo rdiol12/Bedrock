@@ -1,0 +1,4 @@
+[
+ {"wait": 3, "shot": "pe-setpw-result"},
+ {"keys": ["ret"], "wait": 12, "shot": "pe-after-dismiss"}
+]

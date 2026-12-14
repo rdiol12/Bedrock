@@ -163,6 +163,96 @@ namespace DriveCloner
             SaveSam(samPath, samBytes);
         }
 
+        // The hashed boot key for this SAM (derived from the SYSTEM boot key + the domain 'F'). This is the AES key
+        // used to encrypt/decrypt every account's stored NT hash. Needed to WRITE a new hash into a V record.
+        public static byte[] ComputeHashedBootKey(string samPath, string systemPath)
+        {
+            byte[] bootKey = GetBootKey(new Hive(File.ReadAllBytes(systemPath)));
+            Hive sam = new Hive(File.ReadAllBytes(samPath));
+            long account = sam.FindPath(sam.Root, new string[] { "SAM", "Domains", "Account" });
+            if (account < 0) throw new IOException("SAM\\Domains\\Account not found.");
+            byte[] fval = sam.GetValue(account, "F");
+            if (fval == null) throw new IOException("Missing 'F' value in SAM\\Domains\\Account.");
+            return GetHashedBootKey(fval, bootKey);
+        }
+
+        // The 8-byte header (PekID, Revision, DataOffset) of an existing account's AES NT-hash slot, copied from any
+        // account on this SAM that has one, so a slot we build for a PASSWORDLESS account matches this machine's
+        // exact format. null if no account has an AES slot (then the caller synthesises a standard revision-2 header).
+        public static byte[] FindAnyAesSlotHeader(string samPath)
+        {
+            Hive sam = new Hive(File.ReadAllBytes(samPath));
+            long users = sam.FindPath(sam.Root, new string[] { "SAM", "Domains", "Account", "Users" });
+            if (users < 0) return null;
+            foreach (long ch in sam.EnumChildren(users))
+            {
+                uint rid;
+                if (!uint.TryParse(sam.NodeName(ch), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out rid)) continue;
+                byte[] v = sam.GetValue(ch, "V");
+                if (v == null || v.Length < 0xCC) continue;
+                int ntOff = BitConverter.ToInt32(v, 0xA8) + 0xCC;
+                int ntLen = BitConverter.ToInt32(v, 0xAC);
+                if (ntLen >= 0x28 && ntOff + 0x18 <= v.Length && (v[ntOff + 2] == 0x02 || v[ntOff + 2] == 0x03))
+                {
+                    byte[] head = new byte[8];
+                    Array.Copy(v, ntOff, head, 0, 8);
+                    return head;
+                }
+            }
+            return null;
+        }
+
+        // Build a NEW V record that stores 'newPassword' as this account's NT hash, GROWING the record to add an AES
+        // hash slot if it has none. The new 0x28-byte slot {header(8) | IV(16) | AES(hash)(16)} is appended at the end
+        // of the V data and the NT descriptor (offset 0xA8, length 0xAC) is pointed at it; the LM descriptor length
+        // (0xA0) is zeroed. All other fields keep their offsets, so nothing else in the record moves. The returned V
+        // must be written back through the kernel (reg-load + RegSetValueEx), which reallocates the cell to the new
+        // size - the in-place byte editor cannot grow a value, which is why SETTING a password on a passwordless
+        // account used to fail. slotHeader8 may be null (a standard revision-2 header is synthesised).
+        public static byte[] BuildVWithNtHash(byte[] v, byte[] slotHeader8, byte[] hashedBootKey, uint rid, string newPassword)
+        {
+            if (v == null || v.Length < 0xCC) throw new IOException("V record is too small to set a password.");
+            byte[] nt = PasswordCracker.NtHashBytes(newPassword);
+            byte[] obf = RidDesEncrypt(nt, rid);
+            byte[] iv = new byte[16];
+            using (RandomNumberGenerator rng = RandomNumberGenerator.Create()) rng.GetBytes(iv);
+            byte[] aesKey = new byte[16];
+            Buffer.BlockCopy(hashedBootKey, 0, aesKey, 0, 16);
+            byte[] cipher = AesEncrypt(obf, aesKey, iv);
+
+            byte[] block = new byte[0x28];
+            if (slotHeader8 != null && slotHeader8.Length >= 8) Array.Copy(slotHeader8, 0, block, 0, 8);
+            else block[2] = 0x02;                       // Revision 2 (AES); PekID 0, DataOffset 0
+            Array.Copy(iv, 0, block, 0x08, 16);
+            Array.Copy(cipher, 0, block, 0x18, 16);
+
+            int oldLen = v.Length;
+            byte[] nv = new byte[oldLen + block.Length];
+            Array.Copy(v, 0, nv, 0, oldLen);
+            Array.Copy(block, 0, nv, oldLen, block.Length);
+            PutI32(nv, 0xA8, oldLen - 0xCC);            // NT hash data offset (relative to 0xCC)
+            PutI32(nv, 0xAC, block.Length);             // NT hash data length (0x28)
+            PutI32(nv, 0xA0, 0);                        // LM hash length -> 0 (no stale LM hash)
+            return nv;
+        }
+
+        // Best-effort: is the account RID a Microsoft (online) account rather than a true local one? Such accounts
+        // carry an "InternetUserName" value under their SAM user key. For an MSA the sign-in password is verified
+        // online / by a cached cloud credential, so changing the SAM NT hash does NOT change what you type to log in.
+        public static bool IsMicrosoftAccount(string samPath, uint rid)
+        {
+            try
+            {
+                Hive sam = new Hive(File.ReadAllBytes(samPath));
+                long users = sam.FindPath(sam.Root, new string[] { "SAM", "Domains", "Account", "Users" });
+                if (users < 0) return false;
+                long uk = sam.FindSubkey(users, rid.ToString("X8", CultureInfo.InvariantCulture));
+                if (uk < 0) return false;
+                return sam.GetValue(uk, "InternetUserName") != null;
+            }
+            catch (Exception) { return false; }
+        }
+
         // Enables (enabled=true) or disables an account by toggling bit 0 of the F ACB flags. Same-length edit.
         public static void SetEnabled(string samPath, uint rid, bool enabled)
         {

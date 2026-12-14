@@ -534,6 +534,87 @@ namespace DriveCloner
             finally { RegCloseKey(h); }
         }
 
+        // Set (or blank) an offline account's password, GROWING the SAM V record to add a hash slot when the account
+        // has none. This is the fix for "Set password did nothing": the old path could only overwrite an EXISTING
+        // AES hash slot in place, so setting a password on an account that currently HAS no password (a very common
+        // case) failed - blanking still worked because it only zeroes a length field. Here we build the new V with a
+        // real hash slot (HiveHashExtractor.BuildVWithNtHash) and write it through the kernel (reg-load +
+        // RegSetValueEx), which reallocates the cell to the larger size, exactly as the create-account path does.
+        // A blank password still takes the simple in-place route. The SAM is backed up first and the result verified.
+        public static void SetOfflinePassword(Job job, string windowsRoot, uint rid, string newPassword, string displayName)
+        {
+            string samPath = SamPath(windowsRoot);
+            string sysPath = SystemPath(windowsRoot);
+            if (!File.Exists(samPath)) throw new FileNotFoundException("SAM hive not found at " + samPath);
+            if (!File.Exists(sysPath)) throw new FileNotFoundException("SYSTEM hive not found at " + sysPath);
+            string who = string.IsNullOrEmpty(displayName) ? ("RID " + rid) : ("'" + displayName + "'");
+            string ridHex = rid.ToString("X8", CultureInfo.InvariantCulture);
+
+            bool msa = HiveHashExtractor.IsMicrosoftAccount(samPath, rid);
+
+            if (string.IsNullOrEmpty(newPassword))
+            {
+                // Blanking only shrinks (sets hash lengths to 0): the proven in-place editor handles it.
+                HiveHashExtractor.SetPassword(samPath, sysPath, rid, "");
+                job.Log("Blanked the password for " + who + " on " + windowsRoot + ".");
+                if (msa) job.Log("Note: " + who + " is a Microsoft (online) account - its sign-in password is checked online, so a blank local password may not let you in. Convert it to a local account in Windows if you need a local password.");
+                return;
+            }
+
+            byte[] hbk = HiveHashExtractor.ComputeHashedBootKey(samPath, sysPath);
+            byte[] header = HiveHashExtractor.FindAnyAesSlotHeader(samPath);
+            byte[] v = HiveHashExtractor.GetUserValue(samPath, rid, "V");
+            if (v == null || v.Length < 0xCC) throw new IOException("Could not read the V record for " + who + " in the SAM.");
+            byte[] newV = HiveHashExtractor.BuildVWithNtHash(v, header, hbk, rid, newPassword);
+
+            BackupSam(samPath);
+            EnableBackupRestore();
+            string mount = OfflineHive.Load(job, samPath, "DC_SAMPW", false);
+            try
+            {
+                IntPtr h = OpenBR(mount + "\\SAM\\Domains\\Account\\Users\\" + ridHex);
+                try
+                {
+                    SetBin(h, "V", newV);
+                    // Also clear the "account disabled" bit (ACB flags are 16 bits at F+0x38; bit 0 = disabled), so
+                    // resetting a disabled account - e.g. the built-in Administrator - actually lets you sign in.
+                    byte[] f = GetBin(h, "F");
+                    if (f != null && f.Length >= 0x3A)
+                    {
+                        int acb = f[0x38] | (f[0x39] << 8);
+                        acb &= ~0x0001;
+                        f[0x38] = (byte)acb; f[0x39] = (byte)(acb >> 8);
+                        SetBin(h, "F", f);
+                    }
+                    RegFlushKey(h);
+                }
+                finally { RegCloseKey(h); }
+            }
+            finally
+            {
+                OfflineHive.Unload(job, mount);
+            }
+
+            // Verify the written hash actually decrypts back to this password's NT hash.
+            string want = DriveCloner.PasswordCracker.NtHashHex(newPassword);
+            bool ok = false;
+            foreach (string line in HiveHashExtractor.Extract(samPath, sysPath))
+            {
+                string[] p = line.Split(':');
+                if (p.Length >= 4 && p[1] == rid.ToString(CultureInfo.InvariantCulture))
+                    ok = string.Equals(p[3], want, StringComparison.OrdinalIgnoreCase);
+            }
+            if (!ok)
+                throw new IOException("The password was written but did not verify in the SAM afterwards. The original SAM was backed up next to the hive (SAM.<time>.bak).");
+
+            job.Log("Set the password for " + who + " on the offline Windows at " + windowsRoot +
+                    " (the account's hash slot was " + (header == null ? "created" : "written") + " and verified).");
+            if (msa)
+                job.Log("Note: " + who + " looks like a Microsoft (online) account. Windows checks its sign-in password online, " +
+                        "so this new LOCAL password may not work at the lock screen. To use a local password, convert the account " +
+                        "to a local account in Windows (Settings > Accounts), or create a new local account here instead.");
+        }
+
         // Create a real local account directly in an offline SAM. Visible immediately (no boot needed).
         public static void CreateUserDirect(Job job, string windowsRoot, string user, string password, bool admin)
         {

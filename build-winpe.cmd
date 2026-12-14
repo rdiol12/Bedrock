@@ -149,6 +149,9 @@ if not defined NOEXPLORERPP (
 rem  wpeinit (networking), then the Windows-style desktop (DriveCloner.exe /desktop: taskbar, Start menu, icons; it opens
 rem  DriveCloner itself). The desktop only ends if it fails: then DriveCloner alone, then a console.
 > "%MNT%\Windows\System32\startnet.cmd" echo wpeinit
+rem  CI only: if an attached disk carries DC_SETPW_BOOTTEST.flag, run the Set/remove-admin boot test and show the
+rem  result. In every normal boot no disk has the flag, so this returns at once and shows nothing.
+>> "%MNT%\Windows\System32\startnet.cmd" echo start "DriveCloner set-password boot test" /wait "%%SystemDrive%%\DriveCloner\DriveCloner.exe" /setpw-boottest
 >> "%MNT%\Windows\System32\startnet.cmd" echo start "DriveCloner desktop" /wait "%%SystemDrive%%\DriveCloner\DriveCloner.exe" /desktop
 rem  ARM64: if the normal exe could not start, try the x64-only build (runs under x64 emulation) when it was supplied.
 if "%ARCH%"=="arm64" if exist "%HERE%DriveCloner-x64.exe" (

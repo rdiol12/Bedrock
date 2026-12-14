@@ -81,6 +81,16 @@ jobs:
           Get-Content D:\offreg-selftest.log
           if ($p.ExitCode -ne 0) { throw "Offline registry self-test failed (exit code $($p.ExitCode))." }
 
+      # The offline "Set password" path end to end on a REAL SAM: create a throwaway account with a password and one
+      # without, reg-save SAM+SYSTEM, then set/blank passwords through the offline code path and verify each stored
+      # hash reads back as the password set. Guards the fix that lets "Set password" work on a passwordless account.
+      - name: Test offline "Set password" on a real SAM
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/setpw-selftest', 'D:\setpw', 'D:\setpw-selftest.log' -Wait -PassThru
+          Get-Content D:\setpw-selftest.log
+          if ($p.ExitCode -ne 0) { throw "Offline set-password self-test failed (exit code $($p.ExitCode))." }
+
       # "Fix a bad update", end to end, on the same copy plus this machine's added drivers, the event types the tool
       # reads (filtered exports of the System and Setup logs) and a real kernel crash dump: a triage dump of this
       # thread made by Windows without crashing (NtSystemDebugControl GetTriageDump, as Windows Error Reporting does).
@@ -212,6 +222,42 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+      # A second disk for the PE "Set password" boot test: a snapshot of this machine's SAM that contains a known
+      # admin account ("dcadmin", with a password), plus a DC_SETPW_BOOTTEST.flag marker at the root. The rescue USB
+      # runs the Set/remove-admin test only when it sees that flag, so the ordinary boot test (offwin.vhd, no flag)
+      # is untouched.
+      - name: Build a disk for the PE "Set password" boot test
+        shell: pwsh
+        run: |
+          $pw = 'Dc!' + [guid]::NewGuid().ToString('N').Substring(0,8) + 'aZ1'   # throwaway, built at run time
+          net user dcadmin $pw /add | Out-Null
+          net localgroup Administrators dcadmin /add | Out-Null
+          try {
+            $cfg = 'D:\offwinpw\Windows\System32\config'
+            New-Item -ItemType Directory -Force $cfg | Out-Null
+            reg save HKLM\SAM "$cfg\SAM" /y | Out-Null
+            reg save HKLM\SYSTEM "$cfg\SYSTEM" /y | Out-Null
+            Set-Content 'D:\offwinpw\DC_SETPW_BOOTTEST.flag' 'set-password PE boot test' -Encoding ascii
+            "create vdisk file=`"D:\offwin-pw.vhd`" maximum=512 type=expandable`r`nselect vdisk file=`"D:\offwin-pw.vhd`"`r`nattach vdisk`r`ncreate partition primary`r`nformat fs=ntfs quick label=Windows`r`nassign letter=X" | Set-Content D:\mkpw.txt -Encoding ascii
+            diskpart /s D:\mkpw.txt
+            robocopy D:\offwinpw X:\ /E /NFL /NDL /NJH /NP | Out-Null
+            Write-VolumeCache -DriveLetter X
+            "select vdisk file=`"D:\offwin-pw.vhd`"`r`ndetach vdisk" | Set-Content D:\rmpw.txt -Encoding ascii
+            diskpart /s D:\rmpw.txt
+            Get-Item D:\offwin-pw.vhd | Format-Table Name, Length
+          } finally {
+            net user dcadmin /delete | Out-Null
+          }
+          exit 0
+
+      - name: Upload the disk for the PE set-password boot test
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-windows-pw-disk
+          path: D:\offwin-pw.vhd
+          retention-days: 3
+          if-no-files-found: error
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -331,6 +377,11 @@ jobs:
         with:
           name: offline-windows-disk
 
+      - name: Download the disk for the PE set-password boot test
+        uses: actions/download-artifact@v4
+        with:
+          name: offline-windows-pw-disk
+
       - name: Install QEMU and UEFI firmware, enable KVM
         run: |
           sudo apt-get update -q
@@ -345,6 +396,12 @@ jobs:
       - name: Boot the ISO (legacy BIOS) and take screenshots
         if: always()
         run: python3 ci/boot-screenshots.py DriveClonerPE.iso shots/bios --bios
+
+      # The "Set password" fix end to end in real WinPE: boot with the flagged offline-Windows disk attached, which
+      # makes the rescue USB run the Set/remove-admin test on the dcadmin account at boot and show a PASS/FAIL panel.
+      - name: Boot the ISO and run the "Set password" PE test
+        if: always()
+        run: python3 ci/boot-screenshots.py DriveClonerPE.iso shots/setpw --steps ci/boot-steps-setpw.json --extra-disk offwin-pw.vhd
 
       - name: Print the screenshots into the log (base64, for tools that cannot download artifacts)
         if: always()
