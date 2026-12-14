@@ -392,6 +392,12 @@ namespace DriveCloner
             e = Pm(b);
             That(ByLetter(e, m2) == null, "delete logical " + m2 + ":");
             Same(t1, Snap(m1), "  primary " + m1 + ":"); Same(t3, Snap(m3), "  logical " + m3 + ":");
+            // set active (Home > partition > Set active): the flag lands on the primary partition, files stay
+            q1 = ByLetter(e, m1);
+            PartitionOps.Run(e, q1, PartitionOps.SetActive(e, q1));
+            e = Pm(b);
+            That(ByLetter(e, m1) != null && ByLetter(e, m1).IsActive, "set " + m1 + ": active -> " + Desc(ByLetter(e, m1)));
+            Same(t1, Snap(m1), "  active " + m1 + ":");
 
             // erase disk A as MBR, then disk B as GPT: the other disk must not change
             d = Pm(a);
@@ -413,6 +419,25 @@ namespace DriveCloner
             Mine(c, vhdC);
             PartitionOps.Run(f, null, PartitionOps.Erase(f, "GPT"));
             That(Pm(c).Style == "GPT", "initialize it as GPT");
+            // Home > Wipe disk securely: fill a partition with non-zero data, then "clean all" must leave nothing of it
+            f = Pm(c);
+            char w1 = NextLetter();
+            PartitionOps.Run(f, Gap(f, 0), PartitionOps.Create(f, Gap(f, 0), 99999, "data", "NTFS", "WIPEME", w1));
+            That(Ready(w1), "make a partition to wipe on disk " + c);
+            byte[] junk = new byte[MB];
+            for (int i = 0; i < junk.Length; i++) junk[i] = (byte)(0xA5 ^ (i * 7));
+            using (FileStream fs = new FileStream(w1 + @":\junk.bin", FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, FileOptions.WriteThrough))
+            {
+                for (int i = 0; i < 40; i++) fs.Write(junk, 0, junk.Length);
+                fs.Flush(true);
+            }
+            long before = NonZeroBytes(c, MB);
+            f = Pm(c);
+            Mine(c, vhdC);
+            PartitionOps.Run(f, null, PartitionOps.Erase(f, "MBR", true));
+            long after = NonZeroBytes(c, MB);
+            That(Pm(c).Style == "MBR" && before > 40L * MB / 2 && after == 0,
+                 "wipe disk " + c + " (clean all) -> " + Pm(c).Style + ", non-zero bytes past the first MB: " + Util.Size(before) + " before, " + after + " after");
             DetachAll();
         }
 
@@ -697,6 +722,25 @@ namespace DriveCloner
                 byte[] zero = new byte[MB];
                 uint wrote;
                 if (!Native.WriteFile(h, zero, (uint)zero.Length, out wrote, IntPtr.Zero)) throw new IOException("cannot wipe " + l + ": (" + Marshal.GetLastWin32Error() + ")");
+            }
+        }
+
+        // How many bytes of disk n, from `from` on, are not zero (raw read of the whole disk).
+        private static long NonZeroBytes(int n, long from)
+        {
+            using (SafeFileHandle h = Native.CreateFileW(@"\\.\PhysicalDrive" + n, Native.GENERIC_READ, Native.FILE_SHARE_READ | Native.FILE_SHARE_WRITE,
+                                                         IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                if (h.IsInvalid) throw new IOException("cannot read disk " + n);
+                byte[] b = new byte[MB];
+                long pos = 0, count = 0;
+                uint read;
+                while (Native.ReadFile(h, b, (uint)b.Length, out read, IntPtr.Zero) && read > 0)
+                {
+                    for (int i = 0; i < read; i++) if (b[i] != 0 && pos + i >= from) count++;
+                    pos += read;
+                }
+                return count;
             }
         }
 

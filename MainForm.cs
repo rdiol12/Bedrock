@@ -452,6 +452,7 @@ namespace DriveCloner
                 foreach (TabPage p in tabs.TabPages) if (p.Text == title) { tabs.SelectedTab = p; break; }
             };
             home.OpenNetwork = delegate { netButton.Focus(); netButton.PerformOpen(); };
+            home.DriveAction += OnHomeDriveAction;
             page.Controls.Add(home);
             return page;
         }
@@ -625,15 +626,19 @@ namespace DriveCloner
         }
 
         // Tools > Partition manager. "Convert to GPT - keep everything" comes back here and runs the mbr2gpt flow above.
-        private void OpenPartitionManager()
+        private void OpenPartitionManager() { OpenPartitionManager(-1, -1, null); }
+
+        // From Home: open on that disk / partition and start `action` (see PartitionManagerForm); the drive list is read again after.
+        private void OpenPartitionManager(int diskNo, long offset, string action)
         {
             if (job != null && !job.Finished) { Info("Wait for the running operation to finish first - it may be using a disk."); return; }
             int toGpt;
-            using (PartitionManagerForm f = new PartitionManagerForm(AppendLog))
+            using (PartitionManagerForm f = diskNo < 0 ? new PartitionManagerForm(AppendLog) : new PartitionManagerForm(AppendLog, diskNo, offset, action))
             {
                 f.ShowDialog(this);
                 toGpt = f.ConvertToGptDisk;
             }
+            if (diskNo >= 0) RefreshDisks(true);
             if (toGpt < 0) return;
             DiskInfo d = Inventory.Find(toGpt);
             if (d == null) { Info("Disk " + toGpt + " is not there any more."); return; }
