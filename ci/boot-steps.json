@@ -52,5 +52,13 @@
  {"click": [542, 776], "wait": 2},
  {"type": "run on this", "wait": 2, "shot": "pccheck-start-search"},
  {"keys": ["ret"], "wait": 25, "shot": "pccheck"},
- {"keys": ["esc"], "wait": 2}
+ {"click": [900, 632], "wait": 2},
+ {"click": [480, 302], "wait": 2, "shot": "home-partition-menu"},
+ {"keys": ["esc"], "wait": 1},
+ {"click": [420, 227], "wait": 2, "shot": "home-disk-menu"},
+ {"keys": ["esc"], "wait": 1},
+ {"click": [480, 302], "wait": 2},
+ {"keys": ["down"], "wait": 1},
+ {"keys": ["ret"], "wait": 6, "shot": "home-browse-files"},
+ {"keys": ["alt", "f4"], "wait": 2}
 ]

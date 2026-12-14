@@ -8,6 +8,32 @@ both on a normal Windows desktop and inside the WinPE rescue environment it buil
 
 ---
 
+## How it works (screenshots and videos)
+
+These come from the real rescue USB, booted in a VM by CI. More on
+**[docs/how-it-works.md](docs/how-it-works.md)**: every page, step by step.
+
+**The rescue USB:** boots into DriveCloner on its own desktop, with a Start menu of every tool.
+
+![Rescue USB tour](docs/media/videos/rescue-usb-tour.gif)
+
+**Back up, capture, restore, copy:** each job is a page of numbered steps, checked before it starts.
+
+![Backup, restore and copy](docs/media/videos/backup-restore-copy.gif)
+
+**Click any drive on Home** to browse and copy its files, format, resize, wipe and more.
+
+![Home and the drive menu](docs/media/videos/home-drive-menu.gif)
+
+**Fix a Windows that won't start**, without starting it: registry, Group Policy, services, quick
+fixes and bad updates, all undoable.
+
+![Fix Windows offline](docs/media/videos/fix-windows-offline.gif)
+
+The same videos as MP4: [docs/media/videos/](docs/media/videos/).
+
+---
+
 ## Building
 
 You need Windows — the build uses the C# compiler (`csc.exe`) that ships with the .NET Framework 4,
@@ -533,6 +559,8 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 | `ImageHiveReader.cs`, `HiveHashExtractor.cs`, `PasswordCracker.cs` | Offline registry-hive reading and local-account tools. |
 | `Build.cmd` | Builds `DriveCloner.exe` with the in-box .NET Framework compiler. |
 | `build-winpe.cmd` | Builds the WinPE rescue ISO from the command line. |
+| `ci/boot-screenshots.py`, `ci/boot-steps.json` | CI boot test: boots the rescue ISO in QEMU, clicks through the app, saves screenshots. |
+| `ci/make-docs-media.py`, `docs/` | Turns those screenshots into [docs/how-it-works.md](docs/how-it-works.md)'s pictures and walkthrough videos. |
 | `pe-builder/Win10XPE/` | DriveCloner plugin + installer for a Win10XPE (real Explorer) rescue USB. |
 | `app.manifest`, `app.ico` | Application manifest and icon. |
 | `PartitionManager.cs`, `PartitionManagerForm.cs` | Partition manager: disk layout from Storage WMI, changes through diskpart. |
