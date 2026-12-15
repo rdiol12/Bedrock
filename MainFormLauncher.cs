@@ -47,6 +47,8 @@ namespace DriveCloner
                     launcherActions["updatefix"] = delegate { OpenUpdateFix(UpdateFixForm.PageWhat); };
                     launcherActions["crashes"] = delegate { OpenUpdateFix(UpdateFixForm.PageCrashes); };
                     launcherActions["undelete"] = delegate { OpenUndelete(); };
+                    launcherActions["fleetserver"] = delegate { OpenFleetConsole(); };
+                    launcherActions["fleetmanage"] = delegate { ManageThisPcFleet(); };
                 }
                 return launcherActions;
             }
@@ -115,6 +117,7 @@ namespace DriveCloner
                 BeginInvoke((MethodInvoker)delegate { OpenTarget(t); });
             }
             if (!WinPeBuilder.IsWinPe()) return;
+            try { StartFleetAgentInPe(); } catch (Exception) { }   // re-register with the fleet console from the rescue USB
             // The rescue USB: (re)build the categorized Start menu, then look for a Windows generalized for imaging.
             HashSet<string> ok = new HashSet<string>();
             foreach (ToolEntry f in ToolCatalog.Features()) if (TargetAvailable(f.Target)) ok.Add(f.Target);

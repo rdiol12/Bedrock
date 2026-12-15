@@ -70,6 +70,9 @@ namespace DriveCloner
             Theme.PrepareFonts();
             // Command line (scheduled task, scripts, the rescue USB): DriveCloner.exe /backup ..., /schedule "<name>". No window.
             if (Cli.Wants(args)) return Cli.Run(args, IsAdmin());
+            // Managed fleet: /fleet-agent (the visible agent), /fleet-server (the console), /fleet-remove, /deploy ...
+            int fleetCode;
+            if (FleetCli.Handle(args, IsAdmin(), out fleetCode)) return fleetCode;
             // "/startmenu": write the rescue USB's categorized Start menu (ToolCatalog) and exit. No window.
             if (Array.Exists(args, delegate(string a) { return a.Equals("/startmenu", StringComparison.OrdinalIgnoreCase); }))
             {

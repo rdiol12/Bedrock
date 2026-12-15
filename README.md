@@ -525,6 +525,32 @@ It uses `smartctl` from [smartmontools](https://www.smartmontools.org) (GPL-2.0)
 `smartctl.exe` + `drivedb.h` are unpacked. The rescue USB builders copy them along with a notice that
 says where the source is. Without smartctl, Windows' own storage health is used, with fewer details.
 
+## Managed PCs (fleet)
+
+Enrol a PC into a fleet you run from one **master console**, so you can see its screen (including when it is
+booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** jobs to it over the network.
+
+- **Opt-in enrolment.** On the *Back up a drive* page, tick *"Also add this PC to the managed fleet"*. You are
+  asked once for the console's address and enrolment token (the console window shows both). Nothing is enrolled
+  silently.
+- **The console.** *All tools → Managed PCs (console)* (or `DriveCloner.exe /fleet-server`) opens the master
+  window: every enrolled PC with live status, **View screen**, **Deploy image…**, **Copy WIM…** and remove.
+- **The agent is visible on purpose.** It keeps a tray icon **and** shows in Task Manager as a normal
+  `DriveCloner.exe` process — it is **not** hidden. A red **"This PC's screen is being viewed remotely"** banner
+  appears on the PC whenever its screen is open from the console, and it cannot be turned off from the console.
+  That visibility is what separates remote help from a RAT; the hidden/tray-only variant was deliberately not
+  built.
+- **Screen view** reuses the same TightVNC (GPL) tooling as *Remote access*; the agent starts it only while you
+  are viewing and stops it after.
+- **Deploy / copy-WIM.** The console queues a job; the agent applies the image to the chosen disk on that PC
+  (`/deploy /image:<path> /disk:<n> [/wim] [/legacy] [/index:<n>]`) and reports the result. After each deploy it
+  can drop a DriveCloner shortcut on the PC's desktop.
+- **Rescue USB.** When a PC with a fleet config boots the rescue USB, the app re-registers to the console so you
+  still see it (and its screen) while it is in WinPE.
+- **Completely remove.** The tick (or *All tools → This PC: managed fleet*, or the tray menu, or
+  `DriveCloner.exe /fleet-remove`) takes everything back off: the logon task, the installed files, the desktop
+  shortcut, the VNC keys and all settings.
+
 ## Releases
 
 Every merge to `main` triggers a GitHub Actions workflow
@@ -577,3 +603,7 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 | `UpdateFixSelfTest.cs` | `/updatefix-selftest`, the check CI runs on a copy of the build machine. |
 | `Undelete.cs`, `UndeleteForm.cs` | Recover deleted files: NTFS / FAT / exFAT readers, Recycle Bin, the window. |
 | `UndeleteSelfTest.cs` | `/undelete-selftest`, the check CI runs on NTFS, FAT32 and exFAT drives. |
+| `Fleet.cs` | Managed-PC fleet: settings, PC identity, the agent↔console text protocol, TightVNC password helper. |
+| `FleetServer.cs`, `FleetServerForm.cs` | The master console: HTTP roster/job server and its window (view screen, deploy, copy-WIM, remove). |
+| `FleetAgent.cs`, `FleetBanner.cs` | The visible agent (tray, register, poll, on-demand VNC, install/uninstall) and the "being viewed" banner. |
+| `FleetCli.cs`, `MainFormFleet.cs` | `/fleet-agent`, `/fleet-server`, `/fleet-remove`, `/deploy`; the Backup-page enrol tick and headless deploy. |
