@@ -38,7 +38,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/fleet-deploy-selftest', 'D:\fleet-deploy.log' -Wait -PassThru
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/fleet-deploy-selftest', 'D:\fleet-deploy.log' -Wait -PassThru
           Get-Content D:\fleet-deploy.log
           if ($p.ExitCode -ne 0) { throw "Non-disruptive deployment self-test failed." }
 

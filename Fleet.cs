@@ -9,7 +9,7 @@ using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // "Managed PC" / fleet control. One PC runs the master console (FleetServer / FleetServerForm); any number of PCs
     // run a small visible agent (FleetAgent) that registers to the console, shows its screen on request and runs the
@@ -17,8 +17,8 @@ namespace DriveCloner
     // a tray icon, enrolment is an opt-in tick, and a banner appears on the PC while its screen is being viewed. That is
     // the difference between remote help and a RAT, and the line we hold.
     //
-    // Everything the agent needs lives in a "fleet" folder next to DriveCloner.exe and, once installed, a copy under
-    // %ProgramData%\DriveCloner\fleet-agent. Config is fleet\fleet.ini. Nothing enrols a PC without the user ticking the
+    // Everything the agent needs lives in a "fleet" folder next to Bedrock.exe and, once installed, a copy under
+    // %ProgramData%\Bedrock\fleet-agent. Config is fleet\fleet.ini. Nothing enrols a PC without the user ticking the
     // box; "Completely remove" (FleetAgent.Uninstall) takes all of it back off.
     internal sealed class FleetSettings
     {
@@ -29,7 +29,7 @@ namespace DriveCloner
         public string PcName = "";
         public string VncPassword = "";  // random, set once; the console uses it to open the screen
         public bool DropDesktopIconOnDeploy = true;
-        // When false the agent runs with no tray icon - but it is STILL a normal, named DriveCloner.exe process in Task
+        // When false the agent runs with no tray icon - but it is STILL a normal, named Bedrock.exe process in Task
         // Manager, and the "being viewed" banner still shows while its screen is open. It is never hidden or silent.
         public bool ShowTrayIcon = true;
 
@@ -66,7 +66,7 @@ namespace DriveCloner
         {
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, Fleet.IniName),
-                "; DriveCloner - managed PC (fleet) settings. Change them in DriveCloner, not by hand.\r\n" +
+                "; Bedrock - managed PC (fleet) settings. Change them in Bedrock, not by hand.\r\n" +
                 "; The agent is visible on purpose: it shows in Task Manager and the tray, and a banner shows while the\r\n" +
                 "; screen is being viewed. The VNC password below is only encoded; it is used to open this PC's screen.\r\n" +
                 "enabled=" + (Enabled ? "1" : "0") + "\r\n" +
@@ -97,19 +97,19 @@ namespace DriveCloner
         public const string IniName = "fleet.ini";
         public const int DefaultPort = 47600;
         public const int VncPort = 5900;
-        public const string AgentTaskName = "\\DriveCloner\\Fleet agent";
-        public const string AgentDirName = "fleet-agent";   // under %ProgramData%\DriveCloner
+        public const string AgentTaskName = "\\Bedrock\\Fleet agent";
+        public const string AgentDirName = "fleet-agent";   // under %ProgramData%\Bedrock
 
         public static string FolderFor(string appExe) { return Path.Combine(Path.GetDirectoryName(appExe) ?? ".", FolderName); }
         public static string AppFolder { get { return FolderFor(Application.ExecutablePath); } }
 
-        // %ProgramData%\DriveCloner\fleet-agent - where the installed agent and its exe live (survives the USB being pulled).
+        // %ProgramData%\Bedrock\fleet-agent - where the installed agent and its exe live (survives the USB being pulled).
         public static string InstalledDir
         {
             get
             {
                 string pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-                return Path.Combine(Path.Combine(pd, "DriveCloner"), AgentDirName);
+                return Path.Combine(Path.Combine(pd, "Bedrock"), AgentDirName);
             }
         }
 

@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The honest part of remote screen view: a small red banner, always on top, pinned to the top-centre of the screen,
     // that appears on the PC WHENEVER its screen is being viewed from the console and disappears the moment it stops.

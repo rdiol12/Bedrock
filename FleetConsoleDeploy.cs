@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The console side of non-disruptive deployment: the dialog that builds an "install software" job (what to run,
     // when it may start so a student is not interrupted, and how to handle a reboot), and the per-PC Jobs window that

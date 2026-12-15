@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The master console: the window ron runs to see every enrolled PC and control it. It starts the FleetServer, lists
     // the PCs with live status, opens a PC's screen (which makes the red banner appear on that PC), and pushes a
@@ -29,7 +29,7 @@ namespace DriveCloner
 
         public FleetServerForm()
         {
-            Text = "Managed PCs - DriveCloner fleet console";
+            Text = "Managed PCs - Bedrock fleet console";
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(820, 560);
             MinimumSize = new Size(700, 460);
@@ -119,7 +119,7 @@ namespace DriveCloner
             {
                 AddLog("Could not start the console: " + ex.Message);
                 MessageBox.Show(this, "The console could not open port " + server.Port + ":\r\n\r\n" + ex.Message +
-                    "\r\n\r\nTry running DriveCloner as administrator, or allow it through the firewall.",
+                    "\r\n\r\nTry running Bedrock as administrator, or allow it through the firewall.",
                     "Fleet console", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             RefreshList();
@@ -338,7 +338,7 @@ namespace DriveCloner
             {
                 System.IO.Directory.CreateDirectory(FleetServer.DataDir);
                 System.IO.File.WriteAllText(System.IO.Path.Combine(FleetServer.DataDir, "console.ini"),
-                    "; DriveCloner fleet console settings.\r\nport=" + Port + "\r\ntoken=" + Token + "\r\n");
+                    "; Bedrock fleet console settings.\r\nport=" + Port + "\r\ntoken=" + Token + "\r\n");
             }
             catch (Exception) { }
         }

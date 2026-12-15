@@ -526,11 +526,11 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
 - **Opt-in enrolment.** On the *Back up a drive* page, tick *"Also add this PC to the managed fleet"*. You are
   asked once for the console's address and enrolment token (the console window shows both). Nothing is enrolled
   silently.
-- **The console.** *All tools → Managed PCs (console)* (or `DriveCloner.exe /fleet-server`) opens the master
+- **The console.** *All tools → Managed PCs (console)* (or `Bedrock.exe /fleet-server`) opens the master
   window: every enrolled PC with live status, **View screen**, **Install software…**, **Deploy image…**,
   **Copy WIM…**, **Jobs…** and remove.
 - **The agent is visible on purpose.** It keeps a tray icon **and** shows in Task Manager as a normal
-  `DriveCloner.exe` process — it is **not** hidden. A red **"This PC's screen is being viewed remotely"** banner
+  `Bedrock.exe` process — it is **not** hidden. A red **"This PC's screen is being viewed remotely"** banner
   appears on the PC whenever its screen is open from the console, and it cannot be turned off from the console.
   That visibility is what separates remote help from a RAT; the hidden/tray-only variant was deliberately not
   built.
@@ -538,7 +538,7 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
   are viewing and stops it after.
 - **Deploy / copy-WIM.** The console queues a job; the agent applies the image to the chosen disk on that PC
   (`/deploy /image:<path> /disk:<n> [/wim] [/legacy] [/index:<n>]`) and reports the result. After each deploy it
-  can drop a DriveCloner shortcut on the PC's desktop.
+  can drop a Bedrock shortcut on the PC's desktop.
 - **Non-disruptive software deployment.** **Install software…** pushes an installer or script to a PC and the agent
   runs it **silently in the background** — no window, no stolen focus, below-normal priority — so whoever is studying
   on the PC is not interrupted. For each job you choose *when it may start*:
@@ -558,7 +558,7 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
 - **Rescue USB.** When a PC with a fleet config boots the rescue USB, the app re-registers to the console so you
   still see it (and its screen) while it is in WinPE.
 - **Completely remove.** The tick (or *All tools → This PC: managed fleet*, or the tray menu, or
-  `DriveCloner.exe /fleet-remove`) takes everything back off: the logon task, the installed files, the desktop
+  `Bedrock.exe /fleet-remove`) takes everything back off: the logon task, the installed files, the desktop
   shortcut, the VNC keys and all settings.
 
 ## Releases

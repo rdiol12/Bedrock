@@ -1,4 +1,4 @@
-// "DriveCloner.exe /fleet-deploy-selftest [log file]": checks the non-disruptive deployment logic end to end without a
+// "Bedrock.exe /fleet-deploy-selftest [log file]": checks the non-disruptive deployment logic end to end without a
 // real PC - the quiet-moment gate (now / idle / maintenance window, including a window that wraps midnight and the
 // "someone is using it" hold), the deferred-reboot rule, the job policy round trip through the text protocol, the
 // silent-switch guesses, and the exact program + arguments the agent would launch for each installer type. Pure logic,
@@ -7,7 +7,7 @@ using System;
 using System.IO;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class FleetDeploySelfTest
     {

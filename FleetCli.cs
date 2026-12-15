@@ -4,13 +4,13 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Command-line verbs for the managed-PC feature, kept out of the main Cli so this stays self-contained:
-    //   DriveCloner.exe /fleet-agent                    run the visible agent (logon task, rescue USB startnet)
-    //   DriveCloner.exe /fleet-server                   open the master console window
-    //   DriveCloner.exe /fleet-remove                   completely remove the agent from this PC
-    //   DriveCloner.exe /deploy /image:<path> /disk:<n> [/wim] [/legacy] [/index:<n>]
+    //   Bedrock.exe /fleet-agent                    run the visible agent (logon task, rescue USB startnet)
+    //   Bedrock.exe /fleet-server                   open the master console window
+    //   Bedrock.exe /fleet-remove                   completely remove the agent from this PC
+    //   Bedrock.exe /deploy /image:<path> /disk:<n> [/wim] [/legacy] [/index:<n>]
     //                                                   apply an image to a disk (used by the agent to run a pushed job)
     internal static class FleetCli
     {
@@ -76,7 +76,7 @@ namespace DriveCloner
             }
             if (string.IsNullOrEmpty(image) || string.IsNullOrEmpty(disk))
             {
-                Say("Usage: DriveCloner.exe /deploy /image:<path> /disk:<number> [/wim] [/legacy] [/index:<n>]");
+                Say("Usage: Bedrock.exe /deploy /image:<path> /disk:<number> [/wim] [/legacy] [/index:<n>]");
                 return 2;
             }
             int diskNum, idx;

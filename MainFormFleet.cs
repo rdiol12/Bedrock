@@ -6,7 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The managed-PC (fleet) wiring into the main window: the opt-in enrol tick on the Backup page, the "This PC:
     // managed fleet" manage/remove dialog, opening the console, and the headless deploy the agent runs for a pushed job.
@@ -53,7 +53,7 @@ namespace DriveCloner
                     FleetAgent.Install(s, delegate(string line) { j.Log(line); });
                     j.Summary = "This PC is now managed.\r\n\r\n" +
                         "It checks in to " + s.ServerUrl + (s.ShowTrayIcon ? " and shows a tray icon." : " and runs quietly in the background.") +
-                        " Either way it stays a normal DriveCloner.exe process in Task Manager, and a red banner appears " +
+                        " Either way it stays a normal Bedrock.exe process in Task Manager, and a red banner appears " +
                         "here whenever its screen is being viewed. " +
                         "To take it all off, untick this box or use \"This PC: managed fleet\" > Completely remove.";
                 });
@@ -137,7 +137,7 @@ namespace DriveCloner
             fleetPeThread.Start();
         }
 
-        // ---- headless deploy the agent runs for a pushed job (DriveCloner.exe /deploy ...) ----
+        // ---- headless deploy the agent runs for a pushed job (Bedrock.exe /deploy ...) ----
         internal static int FleetDeploy(string image, int diskNum, bool wim, int index, bool legacy, Action<string> log)
         {
             DiskInfo disk = null;
@@ -218,7 +218,7 @@ namespace DriveCloner
 
             Label sub = new Label();
             sub.Text = "This PC will check in to your console so you can see its screen (it shows a banner here when you do) " +
-                       "and push deploy / copy-WIM jobs to it. The agent is visible: it runs as a normal DriveCloner.exe " +
+                       "and push deploy / copy-WIM jobs to it. The agent is visible: it runs as a normal Bedrock.exe " +
                        "process in Task Manager and shows the banner while its screen is viewed. You can remove it completely at any time.";
             sub.ForeColor = Theme.Sub; sub.SetBounds(18, 14, 524, 60);
 
@@ -232,7 +232,7 @@ namespace DriveCloner
             Label l2h = new Label(); l2h.Text = "The token the console shows next to its address."; l2h.ForeColor = Theme.Sub;
             l2h.SetBounds(146, 172, 396, 18);
 
-            chkIcon.Text = "Put a DriveCloner shortcut on the desktop after each deploy"; chkIcon.Checked = true;
+            chkIcon.Text = "Put a Bedrock shortcut on the desktop after each deploy"; chkIcon.Checked = true;
             chkIcon.SetBounds(146, 204, 396, 22);
             chkTray.Text = "Show a tray icon (otherwise it runs quietly in the background - still in Task Manager)";
             chkTray.Checked = true; chkTray.SetBounds(146, 230, 396, 22);

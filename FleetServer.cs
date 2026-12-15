@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The master console's backend: a small HTTP server the agents register and poll. It keeps a roster of PCs in memory
     // (and on disk, so the list survives a restart), hands each agent at most one job at a time, and tells an agent when
@@ -76,7 +76,7 @@ namespace DriveCloner
             get
             {
                 string pd = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-                return Path.Combine(Path.Combine(pd, "DriveCloner"), "fleet-server");
+                return Path.Combine(Path.Combine(pd, "Bedrock"), "fleet-server");
             }
         }
 
@@ -424,7 +424,7 @@ namespace DriveCloner
         private string StatusPage()
         {
             StringBuilder sb = new StringBuilder();
-            sb.Append("DriveCloner fleet console\n");
+            sb.Append("Bedrock fleet console\n");
             foreach (FleetPc p in Roster())
                 sb.Append(p.Name).Append('\t').Append(p.Status).Append('\t').Append(p.Ip).Append('\t').Append(p.Model).Append("\n");
             return sb.ToString();

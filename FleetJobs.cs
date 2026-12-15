@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Non-disruptive software deployment for the managed fleet. The console pushes a job to a PC; the agent runs it in
     // the background with no popup and no stolen focus, and - when the admin asks for it - waits for a quiet moment

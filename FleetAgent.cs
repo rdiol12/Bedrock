@@ -9,11 +9,11 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The visible agent that runs on a managed PC. It registers to the console, checks in every few seconds, starts the
     // VNC screen (with the red "being viewed" banner) when the console asks, and runs the deploy / copy-WIM jobs the
-    // console pushes. It is NOT hidden: it keeps a tray icon, it is a normal DriveCloner.exe process in Task Manager, and
+    // console pushes. It is NOT hidden: it keeps a tray icon, it is a normal Bedrock.exe process in Task Manager, and
     // it stops and tidies up the moment its config is removed ("Completely remove").
     internal static class FleetAgent
     {
@@ -35,7 +35,7 @@ namespace DriveCloner
             }
             string dir = Fleet.InstalledDir;
             Directory.CreateDirectory(dir);
-            string exe = Path.Combine(dir, "DriveCloner.exe");
+            string exe = Path.Combine(dir, "Bedrock.exe");
             try { File.Copy(Application.ExecutablePath, exe, true); }
             catch (Exception) { exe = Application.ExecutablePath; }   // fall back to running in place
 
@@ -70,7 +70,7 @@ namespace DriveCloner
             try
             {
                 Process.Start(new ProcessStartInfo(exe, "/fleet-agent") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
-                log("Started the agent. Look for its tray icon; it also shows in Task Manager as DriveCloner.exe.");
+                log("Started the agent. Look for its tray icon; it also shows in Task Manager as Bedrock.exe.");
             }
             catch (Exception ex) { log("Start agent: " + ex.Message); }
         }
@@ -99,14 +99,14 @@ namespace DriveCloner
             try
             {
                 using (RegistryKey run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
-                    if (run != null && run.GetValue("DriveClonerFleetAgent") != null) run.DeleteValue("DriveClonerFleetAgent", false);
+                    if (run != null && run.GetValue("BedrockFleetAgent") != null) run.DeleteValue("BedrockFleetAgent", false);
             }
             catch (Exception) { }
 
             log("Done. If a tray icon is still there, it will close within a few seconds.");
         }
 
-        // Puts DriveCloner on the Public (all-users) desktop. Run on each deploy, and optionally at install, so a freshly
+        // Puts Bedrock on the Public (all-users) desktop. Run on each deploy, and optionally at install, so a freshly
         // imaged PC comes up with the app ready. Visible by design.
         public static void DropDesktopShortcut(Action<string> log)
         {
@@ -116,11 +116,11 @@ namespace DriveCloner
                 if (string.IsNullOrEmpty(desktop)) desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 string exeSrc = Application.ExecutablePath;
                 string dir = Fleet.InstalledDir;
-                string exe = Path.Combine(dir, "DriveCloner.exe");
+                string exe = Path.Combine(dir, "Bedrock.exe");
                 if (!File.Exists(exe)) exe = exeSrc;
-                string lnk = Path.Combine(desktop, "DriveCloner.lnk");
-                Shortcut.Create(lnk, exe, "", Path.GetDirectoryName(exe), "DriveCloner - backup, restore and rescue", exe);
-                if (log != null) log("Put a DriveCloner shortcut on the desktop.");
+                string lnk = Path.Combine(desktop, "Bedrock.lnk");
+                Shortcut.Create(lnk, exe, "", Path.GetDirectoryName(exe), "Bedrock - backup, restore and rescue", exe);
+                if (log != null) log("Put a Bedrock shortcut on the desktop.");
             }
             catch (Exception ex) { if (log != null) log("Desktop shortcut: " + ex.Message); }
         }
@@ -131,7 +131,7 @@ namespace DriveCloner
                      { Environment.SpecialFolder.CommonDesktopDirectory, Environment.SpecialFolder.DesktopDirectory })
                 try
                 {
-                    string lnk = Path.Combine(Environment.GetFolderPath(sf), "DriveCloner.lnk");
+                    string lnk = Path.Combine(Environment.GetFolderPath(sf), "Bedrock.lnk");
                     if (File.Exists(lnk)) { File.Delete(lnk); log("Removed the desktop shortcut."); }
                 }
                 catch (Exception) { }
@@ -139,7 +139,7 @@ namespace DriveCloner
 
         // ---------- the running agent ----------
 
-        // Entry point for "DriveCloner.exe /fleet-agent". Tray mode on a full desktop; headless in the rescue USB.
+        // Entry point for "Bedrock.exe /fleet-agent". Tray mode on a full desktop; headless in the rescue USB.
         public static int Run()
         {
             FleetSettings s = LoadConfig();
@@ -558,7 +558,7 @@ namespace DriveCloner
         {
             string ignore;
             try { RunProcess(Path.Combine(Environment.SystemDirectory, "shutdown.exe"),
-                             "/r /t 60 /c \"DriveCloner: applying updates. This PC will restart in 1 minute.\"", null, out ignore); }
+                             "/r /t 60 /c \"Bedrock: applying updates. This PC will restart in 1 minute.\"", null, out ignore); }
             catch (Exception) { }
         }
 
@@ -644,17 +644,17 @@ namespace DriveCloner
             FormBorderStyle = FormBorderStyle.FixedToolWindow;
             Load += delegate { Visible = false; };
 
-            // With no tray icon the agent still runs as a normal, named DriveCloner.exe process in Task Manager, and the
+            // With no tray icon the agent still runs as a normal, named Bedrock.exe process in Task Manager, and the
             // "being viewed" banner still shows while a screen is open. It is never hidden from the process list.
             if (showTray)
             {
                 tray.Icon = SystemIcons.Application;
                 tray.Visible = true;
-                tray.Text = "DriveCloner fleet agent";
+                tray.Text = "Bedrock fleet agent";
                 ContextMenuStrip menu = new ContextMenuStrip();
                 menu.Items.Add("Managed by: " + s.ServerUrl).Enabled = false;
                 menu.Items.Add("-");
-                menu.Items.Add("Open DriveCloner", null, delegate { OpenApp(); });
+                menu.Items.Add("Open Bedrock", null, delegate { OpenApp(); });
                 menu.Items.Add("Remove this PC from the fleet...", null, delegate { RemoveSelf(); });
                 tray.ContextMenuStrip = menu;
                 tray.DoubleClick += delegate { OpenApp(); };
@@ -682,8 +682,8 @@ namespace DriveCloner
         private void UpdateTip()
         {
             if (!showTray) return;
-            try { tray.Text = ("DriveCloner fleet agent - " + last).Length > 63
-                    ? ("DriveCloner fleet agent - " + last).Substring(0, 63) : "DriveCloner fleet agent - " + last; }
+            try { tray.Text = ("Bedrock fleet agent - " + last).Length > 63
+                    ? ("Bedrock fleet agent - " + last).Substring(0, 63) : "Bedrock fleet agent - " + last; }
             catch (Exception) { }
         }
 
@@ -692,7 +692,7 @@ namespace DriveCloner
             if (banner == null || banner.IsDisposed) banner = new FleetBanner();
             banner.Begin();
             if (showTray && tray.Visible)
-                tray.ShowBalloonTip(4000, "DriveCloner", "This PC's screen is being viewed remotely.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(4000, "Bedrock", "This PC's screen is being viewed remotely.", ToolTipIcon.Warning);
         }
 
         private void HideBanner()
@@ -710,7 +710,7 @@ namespace DriveCloner
         {
             if (MessageBox.Show("Remove this PC from the managed fleet and stop the agent?\r\n\r\n" +
                 "This deletes the agent, its logon task, the desktop shortcut and all its settings on this PC.",
-                "DriveCloner fleet agent", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                "Bedrock fleet agent", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             FleetAgent.Uninstall(delegate { });
             Quit();
         }
