@@ -8,7 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class HostsEntry
     {

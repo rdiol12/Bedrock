@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Tools > Partition manager: every disk, its partitions drawn as a map and a list, and the usual changes
     // (create, format, resize, drive letter, delete, erase / initialize, MBR <-> GPT). Windows' diskpart does the work.
@@ -141,7 +141,7 @@ namespace DriveCloner
         {
             if (disk == null) return "That drive is not there any more.";
             bool whole = action == "erase" || action == "wipe" || action == "convert";
-            if (whole && disk.Protected) return "Disk " + disk.Number + " is protected: " + disk.ProtectedWhy.TrimEnd('.') + ". DriveCloner never erases or converts it.";
+            if (whole && disk.Protected) return "Disk " + disk.Number + " is protected: " + disk.ProtectedWhy.TrimEnd('.') + ". Bedrock never erases or converts it.";
             if (disk.IsOffline) return "Windows has disk " + disk.Number + " offline. Bring it online first.";
             if (disk.IsReadOnly) return "Disk " + disk.Number + " is read-only. Bring it online / clear read-only first.";
             if (disk.Blank && !whole) return "Disk " + disk.Number + " is not initialized yet. Erase / initialize it first.";
@@ -562,7 +562,7 @@ namespace DriveCloner
                 int x = r.X + Theme.S(54), w = r.Right - x - Theme.S(6);
                 Theme.Write(g, "Disk " + d.Number + "  " + (d.Name.Length > 0 ? d.Name : "Unknown drive"), bold, t.Text, new Rectangle(x, r.Y + Theme.S(6), w, Theme.S(18)), false);
                 Theme.Write(g, Util.Size(d.Size) + "  -  " + (d.Blank ? "not initialized" : d.Style) + "  -  " + d.Bus, Font, t.Sub, new Rectangle(x, r.Y + Theme.S(24), w, Theme.S(18)), false);
-                string tag = d.Protected ? (d.ProtectedWhy.IndexOf("DriveCloner") >= 0 ? "DriveCloner runs from it - protected"
+                string tag = d.Protected ? (d.ProtectedWhy.IndexOf("Bedrock") >= 0 ? "Bedrock runs from it - protected"
                                        : d.ProtectedWhy.IndexOf("rescue USB") >= 0 ? "Rescue USB - protected" : "This PC's Windows - protected")
                            : d.IsOffline ? "Offline" : d.Blank ? "Needs initializing" : d.PartitionCount + " partition(s)";
                 Theme.Write(g, tag, Font, d.Protected || d.IsOffline || d.Blank ? t.Warn : t.Sub, new Rectangle(x, r.Y + Theme.S(42), w, Theme.S(18)), false);

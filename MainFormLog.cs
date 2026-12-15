@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed partial class MainForm
     {
@@ -94,7 +94,7 @@ namespace DriveCloner
         {
             try
             {
-                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\DriveCloner"))
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Bedrock"))
                 {
                     object v = k == null ? null : k.GetValue(name);
                     if (v is int) return (int)v;
@@ -108,7 +108,7 @@ namespace DriveCloner
         {
             try
             {
-                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\DriveCloner"))
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Bedrock"))
                     k.SetValue(name, value, Microsoft.Win32.RegistryValueKind.DWord);
             }
             catch (Exception) { }

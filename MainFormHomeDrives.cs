@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Home > click a drive or a partition: the actions in its menu. Every change to a disk goes through the partition manager
     // (same dialogs, typed confirmations and protection of this Windows / the rescue USB); the rest opens the matching page.

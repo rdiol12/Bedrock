@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class Proc
     {
@@ -332,7 +332,7 @@ namespace DriveCloner
         {
             try
             {
-                string ini = CaptureTuning.WriteWimScript(Path.Combine(Path.GetTempPath(), "DriveCloner"));
+                string ini = CaptureTuning.WriteWimScript(Path.Combine(Path.GetTempPath(), "Bedrock"));
                 return " /ConfigFile:\"" + ini + "\"";
             }
             catch (Exception ex)
@@ -519,7 +519,7 @@ namespace DriveCloner
 
     internal static class BackupCheck
     {
-        private const string Header = "DriveCloner backup check 1";
+        private const string Header = "Bedrock backup check 1";
 
         public static string PathFor(string backup)
         {
@@ -545,7 +545,7 @@ namespace DriveCloner
             if (!File.Exists(file)) return false;
             using (StreamReader r = new StreamReader(file, Encoding.ASCII))
             {
-                if (r.ReadLine() != Header) return false;
+                { string h = r.ReadLine(); if (h != Header && h != Legacy.Old(Header)) return false; }
                 string len = r.ReadLine();
                 string chunk = r.ReadLine();
                 if (len == null || !len.StartsWith("length ", StringComparison.Ordinal)) return false;

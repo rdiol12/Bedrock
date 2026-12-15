@@ -8,7 +8,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // One PC that asked to network boot.
     internal sealed class NetClient
@@ -32,11 +32,11 @@ namespace DriveCloner
     {
         public const string IpxeUrl = "https://github.com/ipxe/ipxe/releases/latest/download/ipxeboot.tar.gz";
         public const string WimbootUrl = "https://github.com/ipxe/wimboot/releases/latest/download/wimboot";
-        public const string FirewallRule = "DriveCloner network boot";
+        public const string FirewallRule = "Bedrock network boot";
 
         public static string Folder
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"DriveCloner\NetBoot"); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"Bedrock\NetBoot"); }
         }
         public static string TftpRoot { get { return Path.Combine(Folder, "tftp"); } }
         public static string HttpRoot { get { return Path.Combine(Folder, "http"); } }
@@ -63,7 +63,7 @@ namespace DriveCloner
                 ToolStore.Download(WimbootUrl, Path.Combine(HttpRoot, "wimboot"), null, cancel);
                 File.WriteAllText(Path.Combine(Folder, "SOURCES.txt"),
                     "iPXE (https://ipxe.org, GNU GPL v2) from " + IpxeUrl + "\r\nwimboot (https://ipxe.org/wimboot, GNU GPL v2) from " + WimbootUrl +
-                    "\r\nBoth downloaded unmodified by DriveCloner. Source code: https://github.com/ipxe/ipxe and https://github.com/ipxe/wimboot\r\n");
+                    "\r\nBoth downloaded unmodified by Bedrock. Source code: https://github.com/ipxe/ipxe and https://github.com/ipxe/wimboot\r\n");
             }
             finally { try { File.Delete(tgz); } catch (Exception) { } }
             if (!HasLoaders()) throw new IOException("the iPXE download did not have the expected files.");
@@ -151,7 +151,7 @@ namespace DriveCloner
 
         public static string ImageInfoFile { get { return Path.Combine(HttpRoot, "image.txt"); } }
 
-        // "C:\...\DriveClonerPE.iso|<size>|<date>|<amd64 or arm64>" for the image now served, or null.
+        // "C:\...\BedrockPE.iso|<size>|<date>|<amd64 or arm64>" for the image now served, or null.
         public static string[] PreparedImage()
         {
             try
@@ -224,8 +224,9 @@ namespace DriveCloner
 
         public static void CloseFirewall()
         {
-            try { ToolStore.Run(Path.Combine(Environment.SystemDirectory, "netsh.exe"), "advfirewall firewall delete rule name=\"" + FirewallRule + "\"", null, null); }
-            catch (Exception) { }
+            foreach (string rule in Legacy.Names(FirewallRule))   // also a rule left by the app's old name
+                try { ToolStore.Run(Path.Combine(Environment.SystemDirectory, "netsh.exe"), "advfirewall firewall delete rule name=\"" + rule + "\"", null, null); }
+                catch (Exception) { }
         }
     }
 
@@ -554,7 +555,7 @@ namespace DriveCloner
         {
             string b = "http://" + Ip + ":" + HttpPort + "/";
             return "#!ipxe\n" +
-                   "echo DriveCloner rescue: loading over the network from " + Ip + "...\n" +
+                   "echo Bedrock rescue: loading over the network from " + Ip + "...\n" +
                    "kernel " + b + "wimboot gui\n" +
                    "initrd " + b + "BCD BCD\n" +
                    "initrd " + b + "boot.sdi boot.sdi\n" +

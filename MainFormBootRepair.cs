@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Tools > "Repair Windows startup..." (see BootRepair.cs). Its own file, so MainForm only has the button.
     internal sealed partial class MainForm

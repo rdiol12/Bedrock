@@ -8,7 +8,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Boot USB > "Network boot (PXE)": serve the rescue ISO to other PCs on this network, so they start it with no USB.
     internal sealed class NetBootForm : Form

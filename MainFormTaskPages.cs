@@ -4,7 +4,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed partial class MainForm
     {

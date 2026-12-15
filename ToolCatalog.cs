@@ -8,18 +8,18 @@ using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
-    // One list of everything the rescue USB offers, by category, Strelec-style: DriveCloner's own features, the
+    // One list of everything the rescue USB offers, by category, Strelec-style: Bedrock's own features, the
     // free tools a Win10XPE build carries, Windows' own tools, and whatever the user adds. The same list feeds the
-    // "All tools" page in the app and the categorized Start menu that "DriveCloner.exe /startmenu" builds.
+    // "All tools" page in the app and the categorized Start menu that "Bedrock.exe /startmenu" builds.
     //
     // Adding something (other features slot in here):
-    //  - a DriveCloner feature: one Feature(...) line in Features() below. Target is "page:<tab title>" (opens that
+    //  - a Bedrock feature: one Feature(...) line in Features() below. Target is "page:<tab title>" (opens that
     //    page), "click:<button text>" (opens the button's page and presses it) or "action:<name>" (MainForm's handler).
     //    Entries whose page / button / handler doesn't exist in this build are simply not shown.
     //  - a free tool: one Known(...) line in KnownTools(): it is shown only when its program is found.
-    //  - without code: lines in "tools-menu.txt" next to DriveCloner.exe, or programs in an "extra-tools" folder.
+    //  - without code: lines in "tools-menu.txt" next to Bedrock.exe, or programs in an "extra-tools" folder.
     internal sealed class ToolEntry
     {
         public string Category = "", Name = "", Hint = "", Glyph = "tools", Target = "", Exe, Args = "";
@@ -70,7 +70,7 @@ namespace DriveCloner
             return new ToolEntry { Category = cat, Name = name, Glyph = glyph, Color = color, Target = target, Hint = hint };
         }
 
-        // DriveCloner's own features.
+        // Bedrock's own features.
         public static List<ToolEntry> Features()
         {
             List<ToolEntry> l = new List<ToolEntry>();
@@ -109,7 +109,7 @@ namespace DriveCloner
             l.Add(Feature(Settings, "Startup apps", "startup", Icons.Blue, "action:startupapps", "Stop programs, and malware, starting with Windows"));
             l.Add(Feature(Drivers, "Driver pack", "chip", Icons.Teal, "click:Driver pack...", "Drivers for almost any PC, loaded at boot"));
             l.Add(Feature(Drivers, "Load network drivers", "netcard", Icons.Teal, "action:loaddrivers", "Borrow this PC's network drivers"));
-            l.Add(Feature(Utilities, "Other DriveCloner tools", "tools", Icons.Slate, "page:Tools", "Checksums, conversions and more"));
+            l.Add(Feature(Utilities, "Other Bedrock tools", "tools", Icons.Slate, "page:Tools", "Checksums, conversions and more"));
             return l;
         }
 
@@ -168,7 +168,7 @@ namespace DriveCloner
         public static string AppDir { get { return Path.GetDirectoryName(Application.ExecutablePath) ?? "."; } }
 
         // Program folders to look in: Program Files (Win10XPE puts its plugins there), extra-tools next to the app,
-        // and a DriveCloner-tools folder on any drive's root (tools added to the USB stick without a rebuild).
+        // and a Bedrock-tools folder on any drive's root (tools added to the USB stick without a rebuild).
         public static List<string> ToolRoots()
         {
             List<string> roots = new List<string>();
@@ -186,7 +186,11 @@ namespace DriveCloner
             catch (Exception) { }
             foreach (DriveInfo d in DriveInfo.GetDrives())
             {
-                try { if (d.DriveType != DriveType.CDRom && d.DriveType != DriveType.Network && d.IsReady) add(Path.Combine(d.RootDirectory.FullName, "DriveCloner-tools")); }
+                try
+                {
+                    if (d.DriveType != DriveType.CDRom && d.DriveType != DriveType.Network && d.IsReady)
+                        foreach (string n in Legacy.Names(ToolStore.DriveFolder)) add(Path.Combine(d.RootDirectory.FullName, n));
+                }
                 catch (Exception) { }
             }
             return roots;
@@ -212,7 +216,7 @@ namespace DriveCloner
             return null;
         }
 
-        // Everything available here, sorted by category order then name. featureAvailable decides which DriveCloner
+        // Everything available here, sorted by category order then name. featureAvailable decides which Bedrock
         // features this build has (null: all). Scans folders, so call it off the UI thread.
         public static List<ToolEntry> All(Predicate<ToolEntry> featureAvailable)
         {
@@ -239,7 +243,7 @@ namespace DriveCloner
             {
                 int c = Order(a.Category).CompareTo(Order(b.Category));
                 if (c == 0) c = string.Compare(a.Category, b.Category, StringComparison.OrdinalIgnoreCase);
-                if (c == 0) c = (a.IsFeature ? 0 : 1).CompareTo(b.IsFeature ? 0 : 1);   // DriveCloner's own first
+                if (c == 0) c = (a.IsFeature ? 0 : 1).CompareTo(b.IsFeature ? 0 : 1);   // Bedrock's own first
                 return c != 0 ? c : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
             });
             return l;
@@ -247,7 +251,7 @@ namespace DriveCloner
 
         private static int Order(string cat) { int i = Array.IndexOf(Categories, cat); return i < 0 ? Categories.Length : i; }
 
-        // tools-menu.txt:  Category | Name | program (relative to DriveCloner.exe, or full path) | arguments | hint
+        // tools-menu.txt:  Category | Name | program (relative to Bedrock.exe, or full path) | arguments | hint
         private static void ReadMenuFile(string file, List<ToolEntry> l, HashSet<string> seen)
         {
             if (!File.Exists(file)) return;
@@ -328,8 +332,8 @@ namespace DriveCloner
 
         // ---- the categorized Start menu (rescue USB) -----------------------------------------------------------
 
-        // Writes one Start menu folder per category with a shortcut per entry. DriveCloner features point at
-        // "DriveCloner.exe /open:<target>". Returns the number of shortcuts written.
+        // Writes one Start menu folder per category with a shortcut per entry. Bedrock features point at
+        // "Bedrock.exe /open:<target>". Returns the number of shortcuts written.
         public static int BuildStartMenu(Predicate<ToolEntry> featureAvailable)
         {
             string programs = null;

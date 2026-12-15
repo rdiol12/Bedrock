@@ -6,7 +6,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // One row of the disk test: a CrystalDiskMark-style access pattern, read and write.
     internal sealed class DiskTest
@@ -27,7 +27,7 @@ namespace DriveCloner
 
     // Speed tests with proven free tools: Microsoft DiskSpd (MIT) for drives and 7-Zip's built-in benchmark (LGPL) for
     // the processor, the same engines CrystalDiskMark and most published CPU tables use. Both are downloaded on demand
-    // into a DriveCloner-tools folder (see ToolStore) and run in Windows and in the rescue environment.
+    // into a Bedrock-tools folder (see ToolStore) and run in Windows and in the rescue environment.
     internal static class Benchmark
     {
         public const string DiskSpdUrl = "https://github.com/microsoft/diskspd/releases/latest/download/DiskSpd.zip";
@@ -141,7 +141,7 @@ namespace DriveCloner
                 long free = new DriveInfo(t.Root).AvailableFreeSpace;
                 long size = free > 3 * TestFileBytes ? TestFileBytes : free > 768L << 20 ? 256L << 20 : 0;
                 if (size == 0) throw new IOException(t.Root + " has less than 768 MB free, too little for a test file.");
-                file = Path.Combine(t.Root, "DriveCloner-speedtest.dat");
+                file = Path.Combine(t.Root, "Bedrock-speedtest.dat");
                 target = "-c" + (size >> 20) + "M \"" + file + "\"";
             }
             try

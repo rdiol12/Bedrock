@@ -6,7 +6,7 @@ using System.Globalization;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Health colours shared by the dialogs.
     internal static class HealthLook
@@ -254,7 +254,7 @@ namespace DriveCloner
 
         public HealthWarnForm(DiskInfo disk, HealthReport r, bool isSource, bool offerSkip, bool skipNow)
         {
-            Text = "DriveCloner - disk health";
+            Text = "Bedrock - disk health";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
@@ -315,7 +315,7 @@ namespace DriveCloner
             if (MessageBox.Show(this, "Read every sector of disk " + disk.Number + " (" + disk.Name + ", " + Util.Size(disk.Size) + ")?\r\n\r\n" +
                     "Nothing is written. It takes roughly " + time + " (much longer on a damaged drive) and can be stopped at any time.\r\n\r\n" +
                     "On a drive that is already failing, every hour of reading can lose more of it: if its data matters and the health check " +
-                    "shows warnings, copy it first and scan afterwards.", "DriveCloner - surface scan",
+                    "shows warnings, copy it first and scan afterwards.", "Bedrock - surface scan",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             StartOp(delegate(Job j)
             {

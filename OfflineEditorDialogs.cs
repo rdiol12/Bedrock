@@ -7,7 +7,7 @@ using System.Globalization;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal abstract class EditorDialog : Form
     {

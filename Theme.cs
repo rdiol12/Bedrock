@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The app's Windows 11-style look: one palette per theme (light / dark), applied to every window, plus the small
     // custom-drawn controls that standard WinForms cannot restyle (buttons, combo boxes, the progress bar).
@@ -60,7 +60,7 @@ namespace DriveCloner
         {
             try
             {
-                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\DriveCloner"))
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Bedrock"))
                 {
                     string v = k == null ? null : k.GetValue("Theme") as string;
                     if (v == "dark") return true;
@@ -87,7 +87,7 @@ namespace DriveCloner
             cur = IsDark ? Light : Dark;
             try
             {
-                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\DriveCloner"))
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Bedrock"))
                     k.SetValue("Theme", IsDark ? "dark" : "light");
             }
             catch (Exception) { }
@@ -791,7 +791,7 @@ namespace DriveCloner
             if (AppIcon != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(AppIcon, logo); }
             else Icons.Draw(g, "disk", logo, t.Accent, t.Accent);
             int tx = (int)logo.Right + Theme.S(12);
-            Theme.Write(g, "DriveCloner", Bold, t.Text, new Rectangle(tx, Theme.S(8), Width - tx, Theme.S(20)), false);
+            Theme.Write(g, "Bedrock", Bold, t.Text, new Rectangle(tx, Theme.S(8), Width - tx, Theme.S(20)), false);
             Theme.Write(g, WinPeBuilder.IsWinPe() ? "Rescue USB" : "Backup and restore", Font, t.Sub,
                         new Rectangle(tx, Theme.S(26), Width - tx, Theme.S(18)), false);
             for (int i = 0; i < items.Count; i++)

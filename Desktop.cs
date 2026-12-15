@@ -9,16 +9,16 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
-    // "DriveCloner.exe /desktop": the rescue USB's desktop. Plain WinPE has no Explorer, so without this the PC boots
+    // "Bedrock.exe /desktop": the rescue USB's desktop. Plain WinPE has no Explorer, so without this the PC boots
     // to a console and one app. This gives it a Windows 11-style desktop drawn by us: wallpaper, desktop icons, a
     // taskbar (Start, pinned programs, every open window, network and clock) and a Start menu with the ToolCatalog
     // categories, search and power options. startnet.cmd starts it; it never exits on its own (Restart / Shut down
-    // end the session), and it opens DriveCloner itself once the desktop is up.
+    // end the session), and it opens Bedrock itself once the desktop is up.
     internal static class RescueDesktop
     {
-        public const string EnvFlag = "DRIVECLONER_DESKTOP";   // set for every program started from the desktop
+        public const string EnvFlag = "BEDROCK_DESKTOP";   // set for every program started from the desktop
 
         public static string AppExe { get { return Application.ExecutablePath; } }
 
@@ -34,7 +34,7 @@ namespace DriveCloner
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e)
             {
-                try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "DriveCloner-desktop.log"), DateTime.Now.ToString("s") + " " + e.Exception + "\r\n"); }
+                try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "Bedrock-desktop.log"), DateTime.Now.ToString("s") + " " + e.Exception + "\r\n"); }
                 catch (Exception) { }
             };
             bool openApp = !Array.Exists(args, delegate(string a) { return a.Equals("/noapp", StringComparison.OrdinalIgnoreCase); });
@@ -59,7 +59,7 @@ namespace DriveCloner
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Could not start " + Path.GetFileName(exe) + ":\r\n" + ex.Message, "DriveCloner",
+                MessageBox.Show("Could not start " + Path.GetFileName(exe) + ":\r\n" + ex.Message, "Bedrock",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return null;
             }
@@ -235,7 +235,7 @@ namespace DriveCloner
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
             string app = RescueDesktop.AppExe;
-            items.Add(new DeskShortcut { Name = "DriveCloner", Exe = app, Args = "" });
+            items.Add(new DeskShortcut { Name = "Bedrock", Exe = app, Args = "" });
             string fm = RescueDesktop.FileManager();
             if (fm != null) items.Add(new DeskShortcut { Name = "This PC", Exe = fm, Args = "" });
             items.Add(new DeskShortcut { Name = "All tools", Exe = app, Args = "\"/open:page:All tools\"", Glyph = "apps", GlyphColor = Color.FromArgb(96, 205, 255) });
@@ -307,7 +307,7 @@ namespace DriveCloner
             System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { RescueDesktop.Catalog = ToolCatalog.All(null); } catch (Exception) { } });
             if (openApp)
             {
-                // Open DriveCloner and give it the focus once its window is up (the desktop itself must not keep it).
+                // Open Bedrock and give it the focus once its window is up (the desktop itself must not keep it).
                 Process p = RescueDesktop.Launch(RescueDesktop.AppExe, "");
                 if (p != null)
                 {
@@ -383,7 +383,7 @@ namespace DriveCloner
             // corner label, like an edition watermark
             using (Font small = RescueDesktop.UiFont(8.5f, false))
             {
-                string s = "DriveCloner Rescue USB" + (WinPeBuilder.IsWinPe() ? "  -  Windows PE" : "");
+                string s = "Bedrock Rescue USB" + (WinPeBuilder.IsWinPe() ? "  -  Windows PE" : "");
                 Size sz = TextRenderer.MeasureText(s, small);
                 RescueDesktop.Text(g, s, small, Color.FromArgb(150, 255, 255, 255),
                     new Rectangle(ClientSize.Width - sz.Width - Theme.S(16), ClientSize.Height - Theme.S(48) - sz.Height - Theme.S(10), sz.Width + 4, sz.Height),
@@ -492,7 +492,7 @@ namespace DriveCloner
             clockFont = RescueDesktop.UiFont(8.5f, false);
 
             string app = RescueDesktop.AppExe;
-            pins.Add(new DeskShortcut { Name = "DriveCloner", Exe = app });
+            pins.Add(new DeskShortcut { Name = "Bedrock", Exe = app });
             string fm = RescueDesktop.FileManager();
             if (fm != null) pins.Add(new DeskShortcut { Name = "Files", Exe = fm });
             string cmd = RescueDesktop.Sys("cmd.exe");
@@ -676,7 +676,7 @@ namespace DriveCloner
             }
         }
 
-        // Our own Start mark: the DriveCloner logo glyph in the accent blue.
+        // Our own Start mark: the Bedrock logo glyph in the accent blue.
         private static void StartGlyph(Graphics g, Rectangle r)
         {
             Icons.Draw(g, "logo", r, Color.FromArgb(96, 205, 255), Color.FromArgb(96, 205, 255));
@@ -875,7 +875,7 @@ namespace DriveCloner
             Rectangle av = new Rectangle(pad, fr.Y + (foot - Theme.S(32)) / 2, Theme.S(32), Theme.S(32));
             using (SolidBrush br = new SolidBrush(Color.FromArgb(52, 60, 72))) g.FillEllipse(br, av);
             Icons.Draw(g, "user", Rectangle.Inflate(av, -Theme.S(7), -Theme.S(7)), Color.White, Color.White);
-            RescueDesktop.Text(g, WinPeBuilder.IsWinPe() ? "Rescue USB (Administrator)" : "DriveCloner desktop", body, Color.White,
+            RescueDesktop.Text(g, WinPeBuilder.IsWinPe() ? "Rescue USB (Administrator)" : "Bedrock desktop", body, Color.White,
                 new Rectangle(av.Right + Theme.S(12), fr.Y, W / 2, foot), TextFormatFlags.VerticalCenter);
             powerRect = new Rectangle(W - pad - Theme.S(40), fr.Y + (foot - Theme.S(40)) / 2, Theme.S(40), Theme.S(40));
             if (powerRect.Contains(mouse) || powerOpen) Theme.FillRound(g, Hover, powerRect, Theme.S(4));

@@ -1,4 +1,4 @@
-// "DriveCloner.exe /disktools-selftest <work folder> <log file> [partitions] [boot] [bitlocker] [mbr2gpt] [capture]": runs the tools that
+// "Bedrock.exe /disktools-selftest <work folder> <log file> [partitions] [boot] [bitlocker] [mbr2gpt] [capture]": runs the tools that
 // write to disks - the partition manager, "Repair Windows startup" and BitLocker unlock - against real virtual disks
 // (VHD files attached with diskpart) on the CI runner, through the same code the windows use. Every partition gets
 // files of random bytes first; after each change the MD5 of every file is compared with the one before, so a change
@@ -16,7 +16,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class DiskToolsSelfTest
     {
@@ -217,7 +217,7 @@ namespace DriveCloner
         private static string Ps(string script)
         {
             StringBuilder o = new StringBuilder();
-            int rc = DriveCloner.Ps.Run(script, null, 600000, o);
+            int rc = Bedrock.Ps.Run(script, null, 600000, o);
             if (rc != 0) throw new IOException("PowerShell failed (" + rc + "): " + o.ToString().Trim());
             return o.ToString();
         }
@@ -803,10 +803,10 @@ namespace DriveCloner
             const string password = "Ron's Test Pa55word!";
             Mine(n, vhd);
             string o = Ps(
-                "$pw = ConvertTo-SecureString " + DriveCloner.Ps.Q(password) + " -AsPlainText -Force\r\n" +
+                "$pw = ConvertTo-SecureString " + Bedrock.Ps.Q(password) + " -AsPlainText -Force\r\n" +
                 "Enable-BitLocker -MountPoint '" + l + ":' -EncryptionMethod XtsAes128 -UsedSpaceOnly -PasswordProtector -Password $pw -SkipHardwareTest | Out-Null\r\n" +
                 "Add-BitLockerKeyProtector -MountPoint '" + l + ":' -RecoveryPasswordProtector | Out-Null\r\n" +
-                "Add-BitLockerKeyProtector -MountPoint '" + l + ":' -RecoveryKeyProtector -RecoveryKeyPath " + DriveCloner.Ps.Q(keyDir) + " | Out-Null\r\n" +
+                "Add-BitLockerKeyProtector -MountPoint '" + l + ":' -RecoveryKeyProtector -RecoveryKeyPath " + Bedrock.Ps.Q(keyDir) + " | Out-Null\r\n" +
                 "for ($i = 0; $i -lt 300; $i++) { $v = Get-BitLockerVolume -MountPoint '" + l + ":'; if ($v.VolumeStatus -eq 'FullyEncrypted') { break }; Start-Sleep 1 }\r\n" +
                 "$v = Get-BitLockerVolume -MountPoint '" + l + ":'\r\n" +
                 "'STATUS ' + $v.VolumeStatus + ' ' + $v.EncryptionPercentage\r\n" +
@@ -1017,7 +1017,7 @@ namespace DriveCloner
             Directory.CreateDirectory(folder);
             string wim = Path.Combine(folder, "This PC.wim");
             string root = src + @":\";
-            string desc = "Captured from RACHELG (build 19045) on 2026-12-15 by DriveCloner";
+            string desc = "Captured from RACHELG (build 19045) on 2026-12-15 by Bedrock";
 
             // Evidence for the field report: the switch the old code added. Logged, not a check (it is DISM's behaviour).
             string probe = Path.Combine(dir, "flags-probe.wim");

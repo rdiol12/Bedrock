@@ -1,4 +1,4 @@
-// "DriveCloner.exe /offreg-selftest <Windows root> <log file>": exercises the offline registry & policy editor
+// "Bedrock.exe /offreg-selftest <Windows root> <log file>": exercises the offline registry & policy editor
 // end to end against a copy of a Windows registry (CI makes one with "reg save" on the build machine): load the
 // hives, read every page's data, write, undo, Group Policy on/off, .reg round trip, unload, put a backup back.
 // Exit code 0 = everything passed.
@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class OfflineSelfTest
     {
@@ -65,7 +65,7 @@ namespace DriveCloner
                 c.That(su != null, su.Count + " startup entries");
 
                 // Writes and undo.
-                const string path = @"DriveCloner-SelfTest\Sub";
+                const string path = @"Bedrock-SelfTest\Sub";
                 w.Set(sw, path, RegVal.Str("Text", "hello"));
                 w.Set(sw, path, RegVal.Dword("Number", 42));
                 w.Set(sw, path, RegVal.Multi("Lines", new[] { "a", "b" }));
@@ -73,13 +73,13 @@ namespace DriveCloner
                 w.RenameValue(sw, path, "Text", "Text2");
                 c.That(w.Get(sw, path, "Text") == null && w.String(sw, path, "Text2") == "hello", "rename a value");
                 w.RenameKey(sw, path, "Sub2");
-                c.That(w.KeyExists(sw, @"DriveCloner-SelfTest\Sub2") && !w.KeyExists(sw, path), "rename a key");
-                w.DeleteKey(sw, @"DriveCloner-SelfTest\Sub2");
-                c.That(!w.KeyExists(sw, @"DriveCloner-SelfTest\Sub2"), "delete a key");
+                c.That(w.KeyExists(sw, @"Bedrock-SelfTest\Sub2") && !w.KeyExists(sw, path), "rename a key");
+                w.DeleteKey(sw, @"Bedrock-SelfTest\Sub2");
+                c.That(!w.KeyExists(sw, @"Bedrock-SelfTest\Sub2"), "delete a key");
                 w.UndoLast();
-                c.That(w.Dword(sw, @"DriveCloner-SelfTest\Sub2", "Number") == 42, "undo the delete brings the key back with its values");
+                c.That(w.Dword(sw, @"Bedrock-SelfTest\Sub2", "Number") == 42, "undo the delete brings the key back with its values");
                 int n = w.UndoAll();
-                c.That(!w.KeyExists(sw, "DriveCloner-SelfTest"), "undo all (" + n + " changes) removes the test key");
+                c.That(!w.KeyExists(sw, "Bedrock-SelfTest"), "undo all (" + n + " changes) removes the test key");
                 c.That(!real || (w.BackupDir != null && File.Exists(Path.Combine(w.BackupDir, "SOFTWARE.hiv"))), "SOFTWARE saved before the first write");
 
                 Tweak verbose = tweaks.Find(delegate(Tweak t) { return t.Title.StartsWith("Show what Windows is doing"); });
@@ -90,21 +90,21 @@ namespace DriveCloner
                 c.That(verbose.Get(w) == before, "quick fix undo");
 
                 // .reg round trip.
-                w.Set(sw, @"DriveCloner-SelfTest\Reg", RegVal.Str("Quote", "a \"b\" c\\d"));
-                w.Set(sw, @"DriveCloner-SelfTest\Reg", RegVal.Bin("Bytes", new byte[40]));
-                w.Set(sw, @"DriveCloner-SelfTest\Reg", RegVal.Expand("", "%windir%\\x"));
+                w.Set(sw, @"Bedrock-SelfTest\Reg", RegVal.Str("Quote", "a \"b\" c\\d"));
+                w.Set(sw, @"Bedrock-SelfTest\Reg", RegVal.Bin("Bytes", new byte[40]));
+                w.Set(sw, @"Bedrock-SelfTest\Reg", RegVal.Expand("", "%windir%\\x"));
                 string reg = Path.Combine(Path.GetTempPath(), "dc-selftest.reg");
-                if (real) RegFile.Export(w, sw, @"DriveCloner-SelfTest", reg);
-                w.DeleteKey(sw, "DriveCloner-SelfTest");
+                if (real) RegFile.Export(w, sw, @"Bedrock-SelfTest", reg);
+                w.DeleteKey(sw, "Bedrock-SelfTest");
                 if (real)
                 {
                     RegFile.Result r = RegFile.Import(w, reg, null);
-                    c.That(r.Values == 3 && w.String(sw, @"DriveCloner-SelfTest\Reg", "Quote") == "a \"b\" c\\d" &&
-                           w.Get(sw, @"DriveCloner-SelfTest\Reg", "Bytes").Data.Length == 40 &&
-                           w.Get(sw, @"DriveCloner-SelfTest\Reg", "").Type == RegVal.EXPAND_SZ, ".reg export and import keep the values");
+                    c.That(r.Values == 3 && w.String(sw, @"Bedrock-SelfTest\Reg", "Quote") == "a \"b\" c\\d" &&
+                           w.Get(sw, @"Bedrock-SelfTest\Reg", "Bytes").Data.Length == 40 &&
+                           w.Get(sw, @"Bedrock-SelfTest\Reg", "").Type == RegVal.EXPAND_SZ, ".reg export and import keep the values");
                 }
                 w.UndoAll();
-                c.That(!w.KeyExists(sw, "DriveCloner-SelfTest"), ".reg changes undone");
+                c.That(!w.KeyExists(sw, "Bedrock-SelfTest"), ".reg changes undone");
 
                 // Group Policy.
                 if (admx == null) admx = Admx.Load(Admx.Folder(w.Root), null);
@@ -176,16 +176,16 @@ namespace DriveCloner
                     using (OfflineWindows cw = OfflineWindows.Open(root, null))
                     {
                         HiveInfo csw = cw.Hive(HiveKind.Software);
-                        cw.Set(csw, @"DriveCloner-Compare\Key", RegVal.Str("Value", "x"));
+                        cw.Set(csw, @"Bedrock-Compare\Key", RegVal.Str("Value", "x"));
                         DateTime t0 = DateTime.Now;
                         List<RegDiff> d = RegCompare.Compare(cw, b[0], null, null);
                         log("  compared " + b[0].Describe() + " with now in " + (DateTime.Now - t0).TotalSeconds.ToString("0.0") + " s: " + d.Count + " differences");
                         foreach (RegDiff x in d.GetRange(0, Math.Min(10, d.Count))) log("    " + x.What + "  " + x.Hive.Short + "\\" + x.Where + "  " + x.Detail);
-                        RegDiff mine = d.Find(delegate(RegDiff x) { return x.Kind == "added" && x.Value == null && x.Path == "DriveCloner-Compare"; });
+                        RegDiff mine = d.Find(delegate(RegDiff x) { return x.Kind == "added" && x.Value == null && x.Path == "Bedrock-Compare"; });
                         c.That(mine != null, "the new key shows as added");
                         c.That(d.Count <= 5, "no unexpected differences (" + d.Count + ")");
                         if (mine != null) RegCompare.PutBack(cw, mine);
-                        c.That(!cw.KeyExists(csw, "DriveCloner-Compare"), "put back from the comparison removes it");
+                        c.That(!cw.KeyExists(csw, "Bedrock-Compare"), "put back from the comparison removes it");
                     }
                     OfflineWindows.RestoreBackup(b[0], delegate(string s) { log("  " + s); });
                     using (OfflineWindows again = OfflineWindows.Open(root, null))

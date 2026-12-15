@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // "Will this image run on this PC?" - the checks shown before a Restore (or a deployment) writes anything.
     //
@@ -198,7 +198,7 @@ namespace DriveCloner
             o.Major = Int(Tag(ver, "MAJOR")); o.Minor = Int(Tag(ver, "MINOR")); o.Build = Int(Tag(ver, "BUILD"));
             o.Name = Tag(img, "DISPLAYNAME");
             if (o.Name.Length == 0) o.Name = Tag(img, "NAME");
-            // DriveCloner's own captures are named "<PC>, generalized, <date>": say what Windows it is instead.
+            // Bedrock's own captures are named "<PC>, generalized, <date>": say what Windows it is instead.
             if (o.Name.Length == 0 || !o.Name.StartsWith("Windows", StringComparison.OrdinalIgnoreCase))
             {
                 string pn = Tag(win, "PRODUCTNAME");

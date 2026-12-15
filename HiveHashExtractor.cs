@@ -13,7 +13,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // A local account as seen in an offline SAM.
     internal sealed class SamAccount

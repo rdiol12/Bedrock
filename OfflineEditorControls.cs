@@ -7,7 +7,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // A control with vertical scrolling and a thin Windows 11 scroll bar of its own.
     internal abstract class ScrollSurface : Control, IThemed

@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // One page: a scrolling column of StepCards and an action bar under it.
     internal sealed class TaskPage : Panel

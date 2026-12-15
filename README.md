@@ -1,9 +1,16 @@
-# DriveCloner
+# Bedrock
 
-A Windows drive **clone / backup / restore** tool that can also build its own bootable **WinPE
-"rescue USB"**, so you can image and restore a machine even when its Windows won't boot.
+A Windows toolkit to **back up, restore, copy and deploy** drives, and to **repair and recover** a PC
+from its own bootable **WinPE "rescue USB"**, even when its Windows won't boot.
 
-It is a single self-contained `DriveCloner.exe` (a .NET Framework 4 WinForms app). The same exe runs
+> Bedrock was called **DriveCloner** until December 2026. Nothing you made with it is lost: at its first
+> start Bedrock moves the old settings (`HKCU\Software\DriveCloner`, `%LOCALAPPDATA%\DriveCloner`,
+> `%ProgramData%\DriveCloner`) to the new name and re-registers scheduled backups, and it still finds
+> what the old name left on drives: `DriveCloner-tools`, `DriveClonerPE.iso` on the boot USB, registry /
+> SID / boot backups, the "DriveCloner Rescue" boot-menu entry, saved shares, resume files and vault
+> backups. Saved passwords keep working. Rebuild the rescue ISO once to get the new name inside it.
+
+It is a single self-contained `Bedrock.exe` (a .NET Framework 4 WinForms app). The same exe runs
 both on a normal Windows desktop and inside the WinPE rescue environment it builds.
 
 ---
@@ -13,7 +20,7 @@ both on a normal Windows desktop and inside the WinPE rescue environment it buil
 These come from the real rescue USB, booted in a VM by CI. More on
 **[docs/how-it-works.md](docs/how-it-works.md)**: every page, step by step.
 
-**The rescue USB:** boots into DriveCloner on its own desktop, with a Start menu of every tool.
+**The rescue USB:** boots into Bedrock on its own desktop, with a Start menu of every tool.
 
 ![Rescue USB tour](docs/media/videos/rescue-usb-tour.gif)
 
@@ -43,8 +50,8 @@ so there is nothing to install.
 Build.cmd
 ```
 
-This compiles `DriveCloner.cs` plus the helper files (`ImageHiveReader.cs`, `HiveHashExtractor.cs`,
-`PasswordCracker.cs`, `ImagingHelpers.cs`) into `DriveCloner.exe`, using `app.manifest` and `app.ico`.
+This compiles `Bedrock.cs` plus the helper files (`ImageHiveReader.cs`, `HiveHashExtractor.cs`,
+`PasswordCracker.cs`, `ImagingHelpers.cs`) into `Bedrock.exe`, using `app.manifest` and `app.ico`.
 
 The built exe is **not** committed to the repo — it is produced by the build. See
 [Releases](#releases) for prebuilt binaries.
@@ -57,14 +64,14 @@ On the **Back up a drive** tab, choose *Exact copy of the drive* and tick **Encr
 changed (vault)**. *Save to* becomes a folder (a USB drive, second disk or network share). The backup is made by
 [restic](https://restic.net) (BSD-2-Clause, free to redistribute):
 
-- **Encrypted** with AES-256 under your password. DriveCloner never stores the password; without it the vault cannot
+- **Encrypted** with AES-256 under your password. Bedrock never stores the password; without it the vault cannot
   be opened by anyone.
 - **Compressed** (zstd) and **incremental**: each run reads the whole drive again, but only chunks that changed are
   stored, so many dated versions fit in little space.
 - **Restore**: *Restore a backup* tab, Browse..., open the vault folder and pick its `config` file, press Restore,
   type the password and pick a dated version. **Check this backup** reads back and decrypts everything in the vault.
 
-`restic.exe` is looked for next to `DriveCloner.exe`; when it is missing DriveCloner downloads the latest release for
+`restic.exe` is looked for next to `Bedrock.exe`; when it is missing Bedrock downloads the latest release for
 the PC's processor (amd64 / arm64) from GitHub, checks its SHA-256 and saves it there. The rescue USB builders (in-app
 and `build-winpe.cmd`) copy a `restic.exe` that sits next to them into the image, so vaults work offline in WinPE.
 For an ARM64 rescue USB, put the arm64 `restic.exe` there.
@@ -73,13 +80,13 @@ For an ARM64 rescue USB, put the arm64 `restic.exe` there.
 
 ## The rescue USB (WinPE)
 
-The rescue USB is a minimal bootable WinPE that auto-launches DriveCloner, so you can back up or
+The rescue USB is a minimal bootable WinPE that auto-launches Bedrock, so you can back up or
 restore a drive on a PC that can't boot its own Windows. It's designed to be dropped onto a
 [Ventoy](https://www.ventoy.net) USB drive.
 
 ### Building the ISO
 
-Two ways, both producing `DriveClonerPE.iso`:
+Two ways, both producing `BedrockPE.iso`:
 
 - **From the app:** *Build rescue ISO* — answer the prompts (capture this PC's network drivers,
   add Wi-Fi, etc.).
@@ -88,55 +95,55 @@ Two ways, both producing `DriveClonerPE.iso`:
 Either way needs the **Windows ADK** and the **Windows PE add-on**; they're downloaded and installed
 silently the first time (a couple of GB) and reused afterwards. ~8 GB free is recommended.
 
-Then copy `DriveClonerPE.iso` onto your Ventoy drive and boot it. It starts to a Windows 11-style desktop
-(desktop icons, taskbar, a Start menu with the tools by category, Restart / Shut down) with DriveCloner
+Then copy `BedrockPE.iso` onto your Ventoy drive and boot it. It starts to a Windows 11-style desktop
+(desktop icons, taskbar, a Start menu with the tools by category, Restart / Shut down) with Bedrock
 open on it. **This PC** opens [Explorer++](https://explorerplusplus.com) (free, GPL v3), which
 `build-winpe.cmd` downloads; set `NOEXPLORERPP=1` to leave it out. Every CI build also boots the ISO in a
 virtual machine and saves screenshots (the `boot-screenshots` artifact).
 
 ### Windows-desktop rescue USB (Win10XPE)
 
-The normal ISO above already has DriveCloner's own Windows-style desktop. For Microsoft's real Explorer instead
+The normal ISO above already has Bedrock's own Windows-style desktop. For Microsoft's real Explorer instead
 (taskbar, Start menu,
 Wi-Fi, sound, browser and your tools, in the spirit of Sergei Strelec's WinPE), build it with
-**[Win10XPE](https://win10xpe.sourceforge.io)** and add DriveCloner as a plugin. Win10XPE is a free,
+**[Win10XPE](https://win10xpe.sourceforge.io)** and add Bedrock as a plugin. Win10XPE is a free,
 long-running PE builder that supports Windows 11; it builds from **your own** Windows ISO, so nothing
 unlicensed is shipped.
 
 1. Download Win10XPE and unpack it (e.g. `C:\Win10XPE`). For extra tools also unpack the
    **Win10XPE Addon** pack into it.
 2. Run `pe-builder\Win10XPE\install-plugin.cmd "C:\Win10XPE"`. It copies the plugin
-   (`DriveCloner_XPE.Script`), `DriveCloner.exe` and `net-drivers` into `Projects\Win10XPE\Apps\Backup`.
+   (`Bedrock_XPE.Script`), `Bedrock.exe` and `net-drivers` into `Projects\Win10XPE\Apps\Backup`.
 3. Open `Win10XPE.exe`, point **Source** at a mounted Windows 11 ISO.
-4. Tick **Apps > Backup > DriveCloner** (desktop icon, Start, taskbar pin, opens at startup; it adds
-   .NET by itself) and **Components > MS PowerShell** (from the Addon pack; DriveCloner needs it).
+4. Tick **Apps > Backup > Bedrock** (desktop icon, Start, taskbar pin, opens at startup; it adds
+   .NET by itself) and **Components > MS PowerShell** (from the Addon pack; Bedrock needs it).
 5. Recommended free plugins from the Addon pack: **Snappy Driver Installer** (driver packs for
    almost any PC), **TestDisk** (lost partitions / PhotoRec), **Notepad++**, **WinDirStat**, **HxD**,
    **Process Explorer**, **BGInfo**. The Addon pack also has plugins for commercial programs; only
    tick those if you own a licence.
 6. Press **Build**, then copy the ISO onto your Ventoy USB.
 
-**Tools menu.** At boot, `DriveCloner.exe /startmenu` fills Start with category folders (Backup & Restore,
-Disk Tools, Passwords & Accounts, Network & Remote, Boot & Recovery, Drivers, Utilities) holding DriveCloner's
+**Tools menu.** At boot, `Bedrock.exe /startmenu` fills Start with category folders (Backup & Restore,
+Disk Tools, Passwords & Accounts, Network & Remote, Boot & Recovery, Drivers, Utilities) holding Bedrock's
 own features and every free tool it finds. The app has the same list on its **All tools** page (on full
 Windows too). Add your own tools by putting them in `extra-tools\<Category>\` or listing them in
-`tools-menu.txt` next to `DriveCloner.exe` (`Category | Name | program | arguments | hint`).
+`tools-menu.txt` next to `Bedrock.exe` (`Category | Name | program | arguments | hint`).
 
 **Generalize for imaging** (All tools > Backup & Restore) runs Sysprep on a Windows and shuts it down. Boot
-the USB again and DriveCloner offers to capture it into a `.wim` on a USB stick or network share.
+the USB again and Bedrock offers to capture it into a `.wim` on a USB stick or network share.
 
 The plain ADK rescue ISO (above) still works and stays the quick option.
 ### ARM laptops (experimental)
 
 Windows-on-ARM laptops (Snapdragon HP, Lenovo, Surface ...) cannot boot the normal x64 rescue image.
-In normal Windows on such a laptop `DriveCloner.exe` runs as it is. For the rescue USB, build a
+In normal Windows on such a laptop `Bedrock.exe` runs as it is. For the rescue USB, build a
 separate ARM64 image from the command line (on any PC, x64 is fine):
 
 ```
 build-winpe.cmd arm64
 ```
 
-This produces `DriveClonerPE-arm64.iso`. **It has not been tested on real ARM hardware yet.**
+This produces `BedrockPE-arm64.iso`. **It has not been tested on real ARM hardware yet.**
 
 - **ADK:** needs a recent Windows ADK + WinPE add-on (early 2025 or newer). Older ones lack
   the `WinPE-x64-Support` component (x64 emulation inside ARM64 WinPE); the script warns and builds
@@ -146,7 +153,7 @@ This produces `DriveClonerPE-arm64.iso`. **It has not been tested on real ARM ha
   `net-drivers-arm64`. The x64 `drivers` / `net-drivers` folders are not used for this image.
 - **Booting:** Ventoy's ARM64 support is experimental and does not work with Secure Boot, which
   these laptops ship with enabled. Write the ISO to its own USB stick (e.g. with Rufus) instead.
-- **If the app does not start:** run `Build.cmd x64` to make `DriveCloner-x64.exe`, keep it next to
+- **If the app does not start:** run `Build.cmd x64` to make `Bedrock-x64.exe`, keep it next to
   the script and rebuild. The image then also tries that x64-only exe under emulation.
 - **Not included yet:** Wi-Fi (use Ethernet or a USB network adapter with an ARM64 driver), and the
   in-app *Build rescue ISO* button, which still makes the x64 image only.
@@ -154,7 +161,7 @@ This produces `DriveClonerPE-arm64.iso`. **It has not been tested on real ARM ha
 ### Wired networking
 
 WinPE needs a driver for the PC's network card before the "internet line" (wired Ethernet) or an
-SMB network backup/restore will work. DriveCloner handles this in layers:
+SMB network backup/restore will work. Bedrock handles this in layers:
 
 1. **WinPE's built-in drivers** cover many common Ethernet chipsets, so `wpeinit` often brings the
    line up at boot with nothing extra.
@@ -175,7 +182,7 @@ PC name, *Test connection* signs in and lists that PC's shared folders to pick f
 the PCs and NAS boxes on the network that share files.
 
 WinPE's own name lookup often can't find home PCs by name (the LLMNR/mDNS lookups a normal Windows
-uses aren't there, and home routers' DNS rarely knows PC names). DriveCloner looks the name up itself, all at once: Windows' own lookup (DNS), a
+uses aren't there, and home routers' DNS rarely knows PC names). Bedrock looks the name up itself, all at once: Windows' own lookup (DNS), a
 NetBIOS broadcast, LLMNR, mDNS (`name.local`), and if none answers, a scan of the local network for
 port 445 that asks each server its name over SMB. It then connects by the IP it found. No extra WinPE
 packages are needed. Errors such as "System error 67" are shown as a plain sentence (wrong share
@@ -185,7 +192,7 @@ name, PC not answering, wrong password) with Windows' own text underneath.
 
 To guarantee wired networking on hardware whose NIC isn't covered above, drop your network card's
 driver (its `.inf` tree, any subfolders) into a folder named **`net-drivers`** next to
-`DriveCloner.exe` / `build-winpe.cmd` **before building the ISO**. Those drivers are:
+`Bedrock.exe` / `build-winpe.cmd` **before building the ISO**. Those drivers are:
 
 - **injected into WinPE**, so `wpeinit` brings the line up at boot, and
 - **copied into the ISO** for the app to load as a runtime fallback.
@@ -195,10 +202,10 @@ driver (its `.inf` tree, any subfolders) into a folder named **`net-drivers`** n
 ### Full driver pack (Snappy Driver Installer Origin)
 
 **Tools → Driver pack** puts [Snappy Driver Installer Origin](https://www.glenn.delahoy.com/snappy-driver-installer-origin/)
-(free, GPL) and its driver packs on the USB stick, in `DriveCloner-tools\SDIO` — nothing is committed
+(free, GPL) and its driver packs on the USB stick, in `Bedrock-tools\SDIO` — nothing is committed
 to git or baked into the ISO, so it works with the app's own ISO and the Win10XPE build alike. Pick
 *Network, disk and chipset drivers* (tick LAN, WLAN-WiFi, MassStorage, Chipset, USB, CardReader and
-Touchpad in SDIO's update list; a few GB) or *Every driver pack* (tens of GB). DriveCloner then reads
+Touchpad in SDIO's update list; a few GB) or *Every driver pack* (tens of GB). Bedrock then reads
 the packs once and writes a small hardware-ID index next to them.
 
 At start-up the rescue USB lists the devices that have **no driver**, looks their hardware IDs up in
@@ -210,7 +217,7 @@ restored Windows.
 ### Adding Wi-Fi (experimental)
 
 WinPE has **no Wi-Fi support by default** — wired Ethernet or USB tethering is always the reliable
-option. DriveCloner can *graft* a WLAN stack into the rescue image so the app's **Connect to Wi-Fi**
+option. Bedrock can *graft* a WLAN stack into the rescue image so the app's **Connect to Wi-Fi**
 button can work, but it's hardware-dependent and best-effort.
 
 To add it, choose **Build rescue ISO → Add Wi-Fi support**. For Wi-Fi that loads on *every* PC, the
@@ -234,12 +241,12 @@ doesn't matter. Real Remote Desktop (RDP) doesn't exist inside WinPE, so it uses
 
 **Turn it on:** in the app, **Boot USB → Remote access...** → tick *Start remote access*, pick a PC
 name and a password → **Save**. That downloads TightVNC and OpenSSH from their official sites into a
-`remote-tools` folder next to `DriveCloner.exe`. Then build the rescue ISO (in the app, or with
+`remote-tools` folder next to `Bedrock.exe`. Then build the rescue ISO (in the app, or with
 `build-winpe.cmd`, which picks up the same folder).
 
 **At boot** (no screen needed) the rescue PC turns the WinPE firewall off, starts both servers, sets
 the password for the `administrator` account, and waits to be found. If no network address appears
-within ~90 seconds it also loads the bundled `net-drivers`. Its log is `X:\Windows\Temp\DriveCloner-remote.log`.
+within ~90 seconds it also loads the bundled `net-drivers`. Its log is `X:\Windows\Temp\Bedrock-remote.log`.
 
 **Connect from another PC** on the same network: open **Boot USB → Remote access...** there. It lists
 every rescue PC that answers (name, IP, model) with buttons for **See screen** (TightVNC viewer) and
@@ -262,7 +269,7 @@ It works like the old NewSID: the SID is rewritten in the registry (SAM, SECURIT
 user's hives, keys named after the SID) and in the permissions of every file, so programs, accounts, the
 computer name and the domain stay as they are. Not supported by Microsoft. Each user loses saved passwords
 (Credential Manager, browser logins, EFS) and the Windows Hello PIN. The registry is copied to
-`DriveCloner-SidBackup` on that drive first, and the dialog offers **Undo**. A Windows that is hibernated
+`Bedrock-SidBackup` on that drive first, and the dialog offers **Undo**. A Windows that is hibernated
 or was shut down with Fast Startup is refused.
 
 ## Restoring single files and folders
@@ -273,7 +280,7 @@ read-only with Windows' own tools (DISM mounts a `.wim`; diskpart attaches a `.v
 (folders, ticked files, search by name) then copies what you tick with **robocopy** (backup mode,
 timestamps kept). It works the same in the rescue USB, which has no Explorer, and in normal Windows,
 where *Open in Explorer* is also offered. Raw `.img` backups open in 7-Zip File Manager when
-`7zFM.exe` is in a `7-Zip` folder next to `DriveCloner.exe` or in `\Tools\7-Zip` on the USB.
+`7zFM.exe` is in a `7-Zip` folder next to `Bedrock.exe` or in `\Tools\7-Zip` on the USB.
 
 ## Recovering deleted files
 
@@ -296,11 +303,11 @@ folders. The scanned drive is only read: nothing on it changes.
   window warns first.
 
 CI checks it on real Windows: an NTFS, a FAT32 and an exFAT drive get files that are then deleted, and
-`DriveCloner.exe /undelete-selftest <drive> <expected> <log>` must find each one and get it back byte for byte.
+`Bedrock.exe /undelete-selftest <drive> <expected> <log>` must find each one and get it back byte for byte.
 
 ## Capture this PC (a .wim to put on this or other PCs)
 
-Start the PC from the DriveCloner boot USB and open **Capture this PC** (left menu, or All tools > Back up). It finds the
+Start the PC from the Bedrock boot USB and open **Capture this PC** (left menu, or All tools > Back up). It finds the
 Windows installed on the PC's drives by itself and shows its edition, version, PC name and whether it is generalized
 (sysprepped). Then:
 
@@ -318,7 +325,7 @@ start, and the next boot of the USB offers to capture it.
 
 ## Will it run on this PC? (checked before every restore)
 
-Before **Restore** writes anything, DriveCloner reads what is in the backup and what this PC has, and shows a
+Before **Restore** writes anything, Bedrock reads what is in the backup and what this PC has, and shows a
 checklist (green = fine, yellow = read this, red = blocked):
 
 - **The backup:** a `.wim`/`.esd` is read from its own XML (edition, Windows version, x64/ARM64, size) without
@@ -352,7 +359,7 @@ that is already on a drive. It uses Windows' own tools, in the rescue USB and in
   Hyper-V) to start at boot and removes their `StartOverride` — Microsoft's fix for switching a PC
   between IDE/RAID/AHCI. Only drivers whose `.sys` is present are touched.
 
-`DriverPacks` is looked for next to `DriveCloner.exe`, next to the image, and in the root of every
+`DriverPacks` is looked for next to `Bedrock.exe`, next to the image, and in the root of every
 drive. *Tools → Save this PC's drivers as a driver pack* fills it from a running PC.
 
 ## Repairing Windows startup
@@ -363,7 +370,7 @@ It uses Windows' own tools: `chkdsk /f`, `diskpart` (re-format a damaged EFI par
 a missing one in free space or 300 MB shrunk off Windows, only after you tick a box), `bcdboot` for
 every Windows found (the chosen one becomes the default), `bootsect /nt60 /mbr` on Legacy disks, and
 optionally DISM `/RevertPendingActions` and offline `sfc`. The old boot menu is saved first to
-`DriveCloner-BootBackup` on the Windows drive. The rescue USB build adds the ADK's `bootsect.exe`.
+`Bedrock-BootBackup` on the Windows drive. The rescue USB build adds the ADK's `bootsect.exe`.
 
 ## Registry, Group Policy and services of the installed Windows
 
@@ -393,12 +400,12 @@ not running. One window, seven pages:
   and DNS. Remove one, reset the hosts file, or reset all of it in one step (hosts as Windows comes, no proxy,
   automatic address and DNS), which fixes most "connected, no internet" problems left by malware.
 - **Changes**: every change can be undone while the window is open. Before the first change to a hive, the whole
-  hive is saved to `DriveCloner-RegBackup\<date>` on that Windows drive. A saved copy can be compared with the
+  hive is saved to `Bedrock-RegBackup\<date>` on that Windows drive. A saved copy can be compared with the
   registry now (every key and value added, removed or changed since, by you, Windows or a program) and single
   differences put back, or the whole copy put back.
 
 The hives are loaded with `RegLoadKey` and unloaded when the window closes. CI runs
-`DriveCloner.exe /offreg-selftest <folder> <log>` against a copy of the build machine's registry, and the VM boot
+`Bedrock.exe /offreg-selftest <folder> <log>` against a copy of the build machine's registry, and the VM boot
 test opens the window in the rescue USB on a disk with that copy.
 
 ## Fix a bad update, and why it crashed
@@ -421,7 +428,7 @@ while it is not running, and nothing changes until you choose a fix. Four pages:
   stack.
 
 Events are read from the `.evtx` files with their own data, so no message files of that Windows are needed. CI runs
-`DriveCloner.exe /updatefix-selftest <folder> <log>` on a copy of the build machine (registry, added drivers,
+`Bedrock.exe /updatefix-selftest <folder> <log>` on a copy of the build machine (registry, added drivers,
 filtered event logs and a kernel triage dump that Windows writes without crashing), and the VM boot test opens the
 window in the rescue USB.
 
@@ -429,9 +436,9 @@ window in the rescue USB.
 
 ## Partition manager
 
-Tools > **Partition manager** shows every drive's partitions as a map and a list, and can create, format, resize (shrink / grow), re-letter and delete partitions, erase or initialize a disk, and switch a disk between MBR and GPT. Windows' own `diskpart` does every change, each only after you confirm it (deleting, formatting and erasing ask you to type a word). The disk is read again just before a change and nothing happens if it was swapped. Partitions of the running Windows and the drive DriveCloner runs from can't be deleted or formatted. MBR to GPT keeping the files uses `mbr2gpt` (disks with Windows on them only); any other conversion erases the disk, because Windows has no tool that keeps the data.
+Tools > **Partition manager** shows every drive's partitions as a map and a list, and can create, format, resize (shrink / grow), re-letter and delete partitions, erase or initialize a disk, and switch a disk between MBR and GPT. Windows' own `diskpart` does every change, each only after you confirm it (deleting, formatting and erasing ask you to type a word). The disk is read again just before a change and nothing happens if it was swapped. Partitions of the running Windows and the drive Bedrock runs from can't be deleted or formatted. MBR to GPT keeping the files uses `mbr2gpt` (disks with Windows on them only); any other conversion erases the disk, because Windows has no tool that keeps the data.
 
-**From Home:** click a drive (or one partition in its bar) on the Home page for a menu: browse and copy files out (an in-app file browser, since the rescue USB has no Explorer), open in File Explorer, format, change drive letter, resize, set active (MBR), delete, create a partition in free space, back up, copy to another drive, check health, convert MBR/GPT, reset (erase) the disk, or wipe it securely (`clean all` writes zeros over every sector). Every disk change opens the partition manager on that drive with the same confirmations. Locked actions stay in the menu greyed out with the reason: the disk with this PC's running Windows and, in the rescue USB, the stick it started from (it holds `DriveClonerPE.iso`) are never erased, formatted or deleted.
+**From Home:** click a drive (or one partition in its bar) on the Home page for a menu: browse and copy files out (an in-app file browser, since the rescue USB has no Explorer), open in File Explorer, format, change drive letter, resize, set active (MBR), delete, create a partition in free space, back up, copy to another drive, check health, convert MBR/GPT, reset (erase) the disk, or wipe it securely (`clean all` writes zeros over every sector). Every disk change opens the partition manager on that drive with the same confirmations. Locked actions stay in the menu greyed out with the reason: the disk with this PC's running Windows and, in the rescue USB, the stick it started from (it holds `BedrockPE.iso`) are never erased, formatted or deleted.
 ## RAM test
 
 Boot USB > **RAM test...** puts [MemTest86+](https://memtest.org/) (free, GPL v2) on the Ventoy boot USB as an ISO, after checking it against memtest.org's SHA-256 list. Boot any PC from the USB and pick it from the menu. It works in UEFI and Legacy mode, though you may need to turn Secure Boot off for the test. On a normal Windows the same window starts Windows Memory Diagnostic (`mdsched`) and shows its last result.
@@ -441,7 +448,7 @@ Boot USB > **RAM test...** puts [MemTest86+](https://memtest.org/) (free, GPL v2
 right recovery key) and unlocks it with its 48-digit recovery key, its password, or its `.BEK` key
 file. Nothing gets around the encryption: without one of those the drive stays locked. A drive stays
 unlocked until the PC restarts. Before a backup or a drive copy reads a disk with a locked drive on it,
-DriveCloner offers to unlock it (file-level backups need it; exact copies work either way).
+Bedrock offers to unlock it (file-level backups need it; exact copies work either way).
 
 It uses Windows' own BitLocker WMI provider. On the rescue USB that needs the `WinPE-SecureStartup`
 package, which *Build rescue ISO* and `build-winpe.cmd` add when the ADK has it.
@@ -449,7 +456,7 @@ package, which *Build rescue ISO* and `build-winpe.cmd` add when the ADK has it.
 ---
 ## Virus scan
 
-Tools > **Scan a drive for viruses...** checks a Windows drive while that Windows is not running, so its malware cannot hide or stop the scan. It uses [ClamAV](https://www.clamav.net) (free, GPL; works on the rescue USB) or, on a normal Windows, that PC's own Microsoft Defender. The first time, **Download** fetches ClamAV and its definitions (about 500 MB) into a `DriveCloner-tools` folder on the drive you pick: pick the USB stick and the rescue USB finds it too. Nothing is deleted: found files are listed, and only the ones you tick are moved to `\DriveCloner-Quarantine` on that drive, with a list of where each came from.
+Tools > **Scan a drive for viruses...** checks a Windows drive while that Windows is not running, so its malware cannot hide or stop the scan. It uses [ClamAV](https://www.clamav.net) (free, GPL; works on the rescue USB) or, on a normal Windows, that PC's own Microsoft Defender. The first time, **Download** fetches ClamAV and its definitions (about 500 MB) into a `Bedrock-tools` folder on the drive you pick: pick the USB stick and the rescue USB finds it too. Nothing is deleted: found files are listed, and only the ones you tick are moved to `\Bedrock-Quarantine` on that drive, with a list of where each came from.
 
 ## Backups
 
@@ -462,7 +469,7 @@ Exact-copy backups (`.vhd` / `.img`) and their restores survive a dropped connec
   that was safely flushed (at most ~30 s of work is redone).
 - **Later run:** every ~30 s the copy saves a small resume file next to the image (`<image>.resume`, or
   `<image>.restore-resume` for a restore). Start the same backup (same drive, same file) or the same restore (same
-  image, same drive) again and DriveCloner offers to continue from there. An unfinished backup is refused by Restore.
+  image, same drive) again and Bedrock offers to continue from there. An unfinished backup is refused by Restore.
 - A backup taken from a running Windows (through a snapshot) always starts over, because a new snapshot would not
   match the part saved earlier. "Just the files" backups already skip files copied before. `.wim` backups are made
   by DISM, which cannot continue a half-written file; a failed *add to existing .wim* leaves the earlier images intact.
@@ -485,10 +492,10 @@ has to be signed in. It can wake the PC from sleep and catch up a run the PC was
 - **How many:** keeps the newest N backups (`<name> yyyy-MM-dd HHmm.vhd`) and deletes older ones, only
   after the new backup has succeeded.
 - **Result:** the page shows the last run (OK / failed) and the next run; each run leaves a report in
-  `%ProgramData%\DriveCloner\reports`.
+  `%ProgramData%\Bedrock\reports`.
 
-Schedules live in `%ProgramData%\DriveCloner\Schedules` (Administrators and SYSTEM only), and the task
-runs a copy of the exe at `%ProgramData%\DriveCloner\DriveCloner.exe`, so moving or deleting the
+Schedules live in `%ProgramData%\Bedrock\Schedules` (Administrators and SYSTEM only), and the task
+runs a copy of the exe at `%ProgramData%\Bedrock\Bedrock.exe`, so moving or deleting the
 downloaded exe does not break it.
 
 **In the rescue USB** there is no Task Scheduler, so schedules cannot start by themselves. The page
@@ -496,21 +503,21 @@ lists the schedules saved in the PC's Windows and **Run now** runs one. The comm
 same in both places, for example from a startup script:
 
 ```cmd
-DriveCloner.exe /backup /disk:0 /to:E:\Backups /keep:3          exact copy of disk 0
-DriveCloner.exe /backup /disk:S5GXNF0R123456 /to:E:\Backups /wim:D   partition D: as .wim (disk by serial)
-DriveCloner.exe /schedule "Windows drive"                          run a saved schedule now
-DriveCloner.exe /schedules                                         list saved schedules
+Bedrock.exe /backup /disk:0 /to:E:\Backups /keep:3          exact copy of disk 0
+Bedrock.exe /backup /disk:S5GXNF0R123456 /to:E:\Backups /wim:D   partition D: as .wim (disk by serial)
+Bedrock.exe /schedule "Windows drive"                          run a saved schedule now
+Bedrock.exe /schedules                                         list saved schedules
 ```
 
 Exit codes: 0 OK, 1 failed, 2 bad command, 3 not administrator, 4 another scheduled backup is
 running, 5 cancelled. From the command line the report is also saved next to the backup. In a
-batch file use `start /wait "" DriveCloner.exe /backup ...` so the script waits and `%ERRORLEVEL%` is set.
+batch file use `start /wait "" Bedrock.exe /backup ...` so the script waits and `%ERRORLEVEL%` is set.
 
 ---
 
 ## Speed test
 
-Tools > **Speed test...** measures a drive and the processor with proven free tools: Microsoft [DiskSpd](https://github.com/microsoft/diskspd) (the engine behind CrystalDiskMark) for sequential and 4 KB random read/write, and 7-Zip's built-in benchmark for one core and all cores (in MIPS, comparable with 7-Zip's published results). A drive letter is tested with a 1 GB file that is deleted afterwards; a whole disk is tested read-only, so nothing is written to a drive you want to recover data from. Both tools are downloaded the first time into a `DriveCloner-tools` folder and work on the rescue USB too.
+Tools > **Speed test...** measures a drive and the processor with proven free tools: Microsoft [DiskSpd](https://github.com/microsoft/diskspd) (the engine behind CrystalDiskMark) for sequential and 4 KB random read/write, and 7-Zip's built-in benchmark for one core and all cores (in MIPS, comparable with 7-Zip's published results). A drive letter is tested with a 1 GB file that is deleted afterwards; a whole disk is tested read-only, so nothing is written to a drive you want to recover data from. Both tools are downloaded the first time into a `Bedrock-tools` folder and work on the rescue USB too.
 
 ## Disk health
 
@@ -521,14 +528,14 @@ gets a warning and the "keep going past unreadable sectors" option. *Surface sca
 (it writes nothing) and lists the unreadable ones.
 
 It uses `smartctl` from [smartmontools](https://www.smartmontools.org) (GPL-2.0). When it is not next to
-`DriveCloner.exe`, the official 7.5 installer is downloaded once, checked against its SHA-256, and only
+`Bedrock.exe`, the official 7.5 installer is downloaded once, checked against its SHA-256, and only
 `smartctl.exe` + `drivedb.h` are unpacked. The rescue USB builders copy them along with a notice that
 says where the source is. Without smartctl, Windows' own storage health is used, with fewer details.
 
 ## Releases
 
 Every merge to `main` triggers a GitHub Actions workflow
-([`.github/workflows/build.yml`](.github/workflows/build.yml)) that builds `DriveCloner.exe` on a
+([`.github/workflows/build.yml`](.github/workflows/build.yml)) that builds `Bedrock.exe` on a
 Windows runner and publishes it as a **GitHub Release** tagged `build-<date>-<run#>`, with the exe
 attached (and uploaded as a build artifact on every run). The workflow can also be run on demand
 from the Actions tab.
@@ -551,17 +558,17 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 
 | File | Purpose |
 |------|---------|
-| `DriveCloner.cs` | Main application (UI, backup/restore/clone, WinPE builder, Wi-Fi, drivers). |
+| `Bedrock.cs` | Main application (UI, backup/restore/clone, WinPE builder, Wi-Fi, drivers). |
 | `ImagingHelpers.cs` | Disk imaging / capture / apply helpers. |
 | `Schedule.cs` | Scheduled backups (Task Scheduler), the `/backup` and `/schedule` command line. |
 | `DriverPack.cs`, `DriverPackForm.cs` | Full driver pack: SDIO download, hardware-ID index, load-at-boot, Tools → Driver pack. |
 | `Resume.cs` | Resume after failure: reconnect-and-continue file I/O and resume journals for image backups/restores. |
 | `ImageHiveReader.cs`, `HiveHashExtractor.cs`, `PasswordCracker.cs` | Offline registry-hive reading and local-account tools. |
-| `Build.cmd` | Builds `DriveCloner.exe` with the in-box .NET Framework compiler. |
+| `Build.cmd` | Builds `Bedrock.exe` with the in-box .NET Framework compiler. |
 | `build-winpe.cmd` | Builds the WinPE rescue ISO from the command line. |
 | `ci/boot-screenshots.py`, `ci/boot-steps.json` | CI boot test: boots the rescue ISO in QEMU, clicks through the app, saves screenshots. |
 | `ci/make-docs-media.py`, `docs/` | Turns those screenshots into [docs/how-it-works.md](docs/how-it-works.md)'s pictures and walkthrough videos. |
-| `pe-builder/Win10XPE/` | DriveCloner plugin + installer for a Win10XPE (real Explorer) rescue USB. |
+| `pe-builder/Win10XPE/` | Bedrock plugin + installer for a Win10XPE (real Explorer) rescue USB. |
 | `app.manifest`, `app.ico` | Application manifest and icon. |
 | `PartitionManager.cs`, `PartitionManagerForm.cs` | Partition manager: disk layout from Storage WMI, changes through diskpart. |
 | `MainFormHomeDrives.cs` | Home > click a drive: runs the menu's actions (partition manager, file browser, backup/copy pages, health). |

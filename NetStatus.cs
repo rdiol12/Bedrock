@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Live network status: which adapter carries the connection (wired or Wi-Fi), its address, and for Wi-Fi the
     // network name and signal. Read with .NET's NetworkInterface plus the native WLAN API, so it does not depend on the

@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Outline icons from Microsoft's Fluent UI System Icons - the icon set of Windows 11 and its inbox apps
     // (https://github.com/microsoft/fluentui-system-icons, npm @fluentui/svg-icons 1.1.347, "regular" style).

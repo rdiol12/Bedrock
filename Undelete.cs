@@ -13,7 +13,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // A piece of a file on the volume, in bytes. Start -1 = sparse (reads as zeros).
     internal struct ClusterRun

@@ -15,7 +15,7 @@ using System.IO;
 using System.Text;
 using System.Xml;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // ---- Registry.pol ----------------------------------------------------------------------------------------------
 

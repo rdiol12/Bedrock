@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class PartInfo
     {
@@ -262,7 +262,7 @@ namespace DriveCloner
     {
         private static void Run(string commands, string failure)
         {
-            string script = Path.Combine(Path.GetTempPath(), "drivecloner-" + Guid.NewGuid().ToString("N") + ".txt");
+            string script = Path.Combine(Path.GetTempPath(), "bedrock-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllText(script, commands, Encoding.ASCII);
             try
             {
