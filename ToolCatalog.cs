@@ -93,6 +93,8 @@ namespace Bedrock
             l.Add(Feature(Utilities, "Scan for viruses", "shield", Icons.Green, "click:Scan a drive for viruses...", "ClamAV or Defender on a Windows that is not running"));
             l.Add(Feature(Network, "Connect to Wi-Fi", "wifi3", Icons.Blue, "action:wifi", "Join a wireless network"));
             l.Add(Feature(Network, "Remote access", "remote", Icons.Blue, "click:Remote access...", "Let someone help on this PC"));
+            l.Add(Feature(Network, "Managed PCs (console)", "remote", Icons.Blue, "action:fleetserver", "Run the master console to see and control enrolled PCs"));
+            l.Add(Feature(Network, "This PC: managed fleet", "remote", Icons.Blue, "action:fleetmanage", "Enrol this PC, or completely remove it from the fleet"));
             l.Add(Feature(Boot, "Make a boot USB", "usb", Icons.Pink, "page:Boot USB (multi-boot)", "Multi-boot USB with Ventoy and this rescue"));
             l.Add(Feature(Boot, "Boot on new hardware", "usb", Icons.Pink, "click:Make Windows bootable on new hardware...", "Fix a restored Windows for another PC"));
             l.Add(Feature(Boot, "Repair Legacy (MBR) boot", "usb", Icons.Pink, "click:Set / repair Legacy (MBR) boot...", "Rewrite the boot code of an MBR disk"));

@@ -165,8 +165,10 @@ namespace Bedrock
             chkBkChanges.Text = "Only save what changed since last time (incremental)";
             chkBkChanges.CheckedChanged += delegate { UpdateBackupMode(); };
 
+            WireFleetTick();
+
             bkKindCard = new StepCard(2, "Choose what to save", null);
-            bkKindCard.Controls.AddRange(new Control[] { img, wim, files, lblBkKind, chkBkVerify, chkBkVault, chkBkSkipBad, chkBkSmall, chkBkChanges });
+            bkKindCard.Controls.AddRange(new Control[] { img, wim, files, lblBkKind, chkBkVerify, chkBkVault, chkBkSkipBad, chkBkSmall, chkBkChanges, chkBkFleet });
             bkKindCard.Arranger = delegate (StepCard c, int w, int y)
             {
                 ChoiceRadio[] tiles = { img, wim, files };
@@ -176,7 +178,7 @@ namespace Bedrock
                 for (int i = 0; i < tiles.Length; i++) tiles[i].SetBounds(x + i * (tw + gap), y, i == 2 ? avail - 2 * (tw + gap) : tw, th);
                 y += th + S(12);
                 y = Wrap(c, lblBkKind, y, w) + S(8);
-                y = Checks(c, new Control[] { chkBkVerify, chkBkVault, chkBkSkipBad, chkBkSmall, chkBkChanges }, y, w);
+                y = Checks(c, new Control[] { chkBkVerify, chkBkVault, chkBkSkipBad, chkBkSmall, chkBkChanges, chkBkFleet }, y, w);
                 return y + S(14);
             };
 

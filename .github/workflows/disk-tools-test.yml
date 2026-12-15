@@ -31,6 +31,17 @@ jobs:
             *.cs
           if errorlevel 1 (echo Build failed. & exit /b 1)
 
+      # Non-disruptive deployment logic: the quiet-moment gate (now / idle / maintenance window incl. wrap-midnight and
+      # the "someone is using it" hold), deferred reboot, the job policy round trip, silent switches and launch commands.
+      # Pure logic, so it needs no disks.
+      - name: Non-disruptive deployment logic (quiet-moment gate, deferred reboot, silent installs)
+        if: always()
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/fleet-deploy-selftest', 'D:\fleet-deploy.log' -Wait -PassThru
+          Get-Content D:\fleet-deploy.log
+          if ($p.ExitCode -ne 0) { throw "Non-disruptive deployment self-test failed." }
+
       - name: Partition manager (create, resize, letter, format, delete, logical drives, erase, safety checks)
         if: always()
         shell: pwsh

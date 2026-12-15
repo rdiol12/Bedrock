@@ -73,6 +73,9 @@ namespace Bedrock
             Theme.PrepareFonts();
             // Command line (scripts, the rescue USB): Bedrock.exe /backup ... No window.
             if (Cli.Wants(args)) return Cli.Run(args, IsAdmin());
+            // Managed fleet: /fleet-agent (the visible agent), /fleet-server (the console), /fleet-remove, /deploy ...
+            int fleetCode;
+            if (FleetCli.Handle(args, IsAdmin(), out fleetCode)) return fleetCode;
             // "/startmenu": write the rescue USB's categorized Start menu (ToolCatalog) and exit. No window.
             if (Array.Exists(args, delegate(string a) { return a.Equals("/startmenu", StringComparison.OrdinalIgnoreCase); }))
             {
@@ -98,6 +101,11 @@ namespace Bedrock
             // "/setpw-selftest <work folder> <log>": offline "Set password" on a real SAM (CI, elevated).
             if (Array.Exists(args, delegate(string a) { return a.Equals("/setpw-selftest", StringComparison.OrdinalIgnoreCase); }))
                 return SetPwSelfTest.RunCli(args);
+
+            // "/fleet-deploy-selftest [log]": the non-disruptive deployment logic (quiet-moment gate, deferred reboot,
+            // job policy round trip, silent switches, launch commands). Pure logic - runs anywhere (CI).
+            if (Array.Exists(args, delegate(string a) { return a.Equals("/fleet-deploy-selftest", StringComparison.OrdinalIgnoreCase); }))
+                return FleetDeploySelfTest.RunCli(args);
 
             // "/setpw-boottest": in the booted rescue USB, run the offline Set/remove-admin flow against an attached
             // disk that carries the DC_SETPW_BOOTTEST.flag marker (CI PE boot test). No flag -> does nothing.
