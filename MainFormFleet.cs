@@ -45,14 +45,16 @@ namespace DriveCloner
                 s.ServerUrl = d.ServerUrl;
                 s.Token = d.Token;
                 s.DropDesktopIconOnDeploy = d.DropIcon;
+                s.ShowTrayIcon = d.ShowTray;
                 StartOp(delegate(Job j)
                 {
                     j.Cancelable = false;
                     j.Begin("Enrolling this PC", 0);
                     FleetAgent.Install(s, delegate(string line) { j.Log(line); });
                     j.Summary = "This PC is now managed.\r\n\r\n" +
-                        "It checks in to " + s.ServerUrl + " and shows a tray icon. It stays a normal DriveCloner.exe " +
-                        "process in Task Manager, and a red banner appears here whenever its screen is being viewed. " +
+                        "It checks in to " + s.ServerUrl + (s.ShowTrayIcon ? " and shows a tray icon." : " and runs quietly in the background.") +
+                        " Either way it stays a normal DriveCloner.exe process in Task Manager, and a red banner appears " +
+                        "here whenever its screen is being viewed. " +
                         "To take it all off, untick this box or use \"This PC: managed fleet\" > Completely remove.";
                 });
             }
@@ -199,11 +201,12 @@ namespace DriveCloner
     internal sealed class FleetEnrollDialog : Form
     {
         private readonly TextBox txtServer = new TextBox(), txtToken = new TextBox();
-        private readonly CheckBox chkIcon = new FluentCheck();
+        private readonly CheckBox chkIcon = new FluentCheck(), chkTray = new FluentCheck();
 
         public string ServerUrl { get { return Fleet.NormalizeServerUrl(txtServer.Text); } }
         public string Token { get { return txtToken.Text.Trim(); } }
         public bool DropIcon { get { return chkIcon.Checked; } }
+        public bool ShowTray { get { return chkTray.Checked; } }
 
         public FleetEnrollDialog()
         {
@@ -211,12 +214,12 @@ namespace DriveCloner
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(560, 300);
+            ClientSize = new Size(560, 336);
 
             Label sub = new Label();
             sub.Text = "This PC will check in to your console so you can see its screen (it shows a banner here when you do) " +
-                       "and push deploy / copy-WIM jobs to it. The agent is visible: a tray icon and a normal process in " +
-                       "Task Manager. You can remove it completely at any time.";
+                       "and push deploy / copy-WIM jobs to it. The agent is visible: it runs as a normal DriveCloner.exe " +
+                       "process in Task Manager and shows the banner while its screen is viewed. You can remove it completely at any time.";
             sub.ForeColor = Theme.Sub; sub.SetBounds(18, 14, 524, 60);
 
             Label l1 = new Label(); l1.Text = "Console address"; l1.SetBounds(18, 92, 120, 20);
@@ -231,10 +234,12 @@ namespace DriveCloner
 
             chkIcon.Text = "Put a DriveCloner shortcut on the desktop after each deploy"; chkIcon.Checked = true;
             chkIcon.SetBounds(146, 204, 396, 22);
+            chkTray.Text = "Show a tray icon (otherwise it runs quietly in the background - still in Task Manager)";
+            chkTray.Checked = true; chkTray.SetBounds(146, 230, 396, 22);
 
             Button ok = new FluentButton(); ok.Text = "Add this PC"; ((FluentButton)ok).Primary = true;
-            ok.SetBounds(338, 258, 116, 30); ok.DialogResult = DialogResult.OK;
-            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(462, 258, 80, 30);
+            ok.SetBounds(338, 294, 116, 30); ok.DialogResult = DialogResult.OK;
+            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(462, 294, 80, 30);
             cancel.DialogResult = DialogResult.Cancel;
             AcceptButton = ok; CancelButton = cancel;
             ok.Click += delegate
@@ -242,7 +247,7 @@ namespace DriveCloner
                 if (ServerUrl.Length == 0) { MessageBox.Show(this, "Enter the console's address."); DialogResult = DialogResult.None; }
             };
 
-            Controls.AddRange(new Control[] { sub, l1, txtServer, l1h, l2, txtToken, l2h, chkIcon, ok, cancel });
+            Controls.AddRange(new Control[] { sub, l1, txtServer, l1h, l2, txtToken, l2h, chkIcon, chkTray, ok, cancel });
             Theme.Apply(this);
         }
     }

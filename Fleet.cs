@@ -29,6 +29,9 @@ namespace DriveCloner
         public string PcName = "";
         public string VncPassword = "";  // random, set once; the console uses it to open the screen
         public bool DropDesktopIconOnDeploy = true;
+        // When false the agent runs with no tray icon - but it is STILL a normal, named DriveCloner.exe process in Task
+        // Manager, and the "being viewed" banner still shows while its screen is open. It is never hidden or silent.
+        public bool ShowTrayIcon = true;
 
         public static FleetSettings Load(string folder)
         {
@@ -48,6 +51,7 @@ namespace DriveCloner
                     else if (k == "id") s.PcId = v;
                     else if (k == "name") s.PcName = v;
                     else if (k == "dropicon") s.DropDesktopIconOnDeploy = v != "0";
+                    else if (k == "tray") s.ShowTrayIcon = v != "0";
                     else if (k == "vncpw64")
                     {
                         try { s.VncPassword = Encoding.UTF8.GetString(Convert.FromBase64String(v)); } catch (Exception) { }
@@ -71,6 +75,7 @@ namespace DriveCloner
                 "id=" + (PcId ?? "") + "\r\n" +
                 "name=" + (PcName ?? "") + "\r\n" +
                 "dropicon=" + (DropDesktopIconOnDeploy ? "1" : "0") + "\r\n" +
+                "tray=" + (ShowTrayIcon ? "1" : "0") + "\r\n" +
                 "vncpw64=" + Convert.ToBase64String(Encoding.UTF8.GetBytes(VncPassword ?? "")) + "\r\n",
                 Encoding.ASCII);
         }

@@ -153,7 +153,7 @@ namespace DriveCloner
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using (AgentTray tray = new AgentTray(s)) Application.Run(tray);
+            using (AgentTray tray = new AgentTray(s, s.ShowTrayIcon)) Application.Run(tray);
             return 0;
         }
 
@@ -480,10 +480,12 @@ namespace DriveCloner
         private readonly AgentLoop loop;
         private FleetBanner banner;
         private string last = "Starting...";
+        private readonly bool showTray;
 
-        public AgentTray(FleetSettings settings)
+        public AgentTray(FleetSettings settings, bool showTrayIcon)
         {
             s = settings;
+            showTray = showTrayIcon;
             loop = new AgentLoop(s, delegate(string line) { last = line; UpdateTip(); });
             loop.BannerShow += delegate { BeginInvoke((MethodInvoker)ShowBanner); };
             loop.BannerHide += delegate { BeginInvoke((MethodInvoker)HideBanner); };
@@ -494,16 +496,21 @@ namespace DriveCloner
             FormBorderStyle = FormBorderStyle.FixedToolWindow;
             Load += delegate { Visible = false; };
 
-            tray.Icon = SystemIcons.Application;
-            tray.Visible = true;
-            tray.Text = "DriveCloner fleet agent";
-            ContextMenuStrip menu = new ContextMenuStrip();
-            menu.Items.Add("Managed by: " + s.ServerUrl).Enabled = false;
-            menu.Items.Add("-");
-            menu.Items.Add("Open DriveCloner", null, delegate { OpenApp(); });
-            menu.Items.Add("Remove this PC from the fleet...", null, delegate { RemoveSelf(); });
-            tray.ContextMenuStrip = menu;
-            tray.DoubleClick += delegate { OpenApp(); };
+            // With no tray icon the agent still runs as a normal, named DriveCloner.exe process in Task Manager, and the
+            // "being viewed" banner still shows while a screen is open. It is never hidden from the process list.
+            if (showTray)
+            {
+                tray.Icon = SystemIcons.Application;
+                tray.Visible = true;
+                tray.Text = "DriveCloner fleet agent";
+                ContextMenuStrip menu = new ContextMenuStrip();
+                menu.Items.Add("Managed by: " + s.ServerUrl).Enabled = false;
+                menu.Items.Add("-");
+                menu.Items.Add("Open DriveCloner", null, delegate { OpenApp(); });
+                menu.Items.Add("Remove this PC from the fleet...", null, delegate { RemoveSelf(); });
+                tray.ContextMenuStrip = menu;
+                tray.DoubleClick += delegate { OpenApp(); };
+            }
 
             loop.Register();
             timer.Interval = 8000;
@@ -526,6 +533,7 @@ namespace DriveCloner
 
         private void UpdateTip()
         {
+            if (!showTray) return;
             try { tray.Text = ("DriveCloner fleet agent - " + last).Length > 63
                     ? ("DriveCloner fleet agent - " + last).Substring(0, 63) : "DriveCloner fleet agent - " + last; }
             catch (Exception) { }
@@ -535,7 +543,8 @@ namespace DriveCloner
         {
             if (banner == null || banner.IsDisposed) banner = new FleetBanner();
             banner.Begin();
-            tray.ShowBalloonTip(4000, "DriveCloner", "This PC's screen is being viewed remotely.", ToolTipIcon.Warning);
+            if (showTray && tray.Visible)
+                tray.ShowBalloonTip(4000, "DriveCloner", "This PC's screen is being viewed remotely.", ToolTipIcon.Warning);
         }
 
         private void HideBanner()
