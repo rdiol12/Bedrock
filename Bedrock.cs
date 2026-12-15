@@ -1,9 +1,10 @@
-// DriveCloner - copy a whole drive to another drive, or build a multi-boot USB with Ventoy.
+// Bedrock - back up, restore, copy and deploy Windows drives, and repair or recover a PC from its own rescue USB.
+// (Called DriveCloner until December 2026; see Legacy.cs for what still works under the old name.)
 //
 // Needs:  Windows 10 / 11 (.NET Framework 4.5 or later, which is part of Windows).
 // Build:  csc /target:winexe /optimize+ /win32icon:app.ico /win32manifest:app.manifest
 //             /r:System.Management.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll
-//             /r:System.Windows.Forms.dll /r:System.Drawing.dll DriveCloner.cs
+//             /r:System.Windows.Forms.dll /r:System.Drawing.dll Bedrock.cs
 //
 // Written for the C# 5 compiler in .NET Framework 4.x, so no newer language features are used.
 
@@ -27,13 +28,13 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-[assembly: System.Reflection.AssemblyTitle("DriveCloner")]
-[assembly: System.Reflection.AssemblyProduct("DriveCloner")]
-[assembly: System.Reflection.AssemblyDescription("Clone a whole drive to another drive, or build a multi-boot USB with Ventoy")]
+[assembly: System.Reflection.AssemblyTitle("Bedrock")]
+[assembly: System.Reflection.AssemblyProduct("Bedrock")]
+[assembly: System.Reflection.AssemblyDescription("Back up, restore, copy and deploy Windows drives; repair and recover PCs from a rescue USB")]
 [assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 [assembly: System.Reflection.AssemblyFileVersion("1.5.0.0")]
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class Program
     {
@@ -67,8 +68,10 @@ namespace DriveCloner
             {
                 try { SetProcessDPIAware(); } catch (Exception) { }
             }
+            Legacy.MigrateUser();                    // settings saved under the app's old name (DriveCloner)
+            if (IsAdmin()) Legacy.MigrateMachine();  // %ProgramData%, and removes the old scheduled-backup tasks
             Theme.PrepareFonts();
-            // Command line (scheduled task, scripts, the rescue USB): DriveCloner.exe /backup ..., /schedule "<name>". No window.
+            // Command line (scripts, the rescue USB): Bedrock.exe /backup ... No window.
             if (Cli.Wants(args)) return Cli.Run(args, IsAdmin());
             // Managed fleet: /fleet-agent (the visible agent), /fleet-server (the console), /fleet-remove, /deploy ...
             int fleetCode;
@@ -133,8 +136,8 @@ namespace DriveCloner
                 }
                 catch (Win32Exception)
                 {
-                    MessageBox.Show("DriveCloner needs administrator rights so it can read and write drives directly.",
-                        "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Bedrock needs administrator rights so it can read and write drives directly.",
+                        "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return 1;
                 }
             }

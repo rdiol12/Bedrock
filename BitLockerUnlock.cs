@@ -9,7 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // ------------------------------------------------------------------------------------
     //  BitLocker: finding locked drives and unlocking them with what the owner has - the 48-digit recovery key, the
@@ -216,7 +216,7 @@ namespace DriveCloner
                 // No WMI provider: manage-bde can still take a recovery key (it needs the drive letter).
                 if (method == BdeMethod.RecoveryKey && Available && v.Letter != '\0') { Unlock(null, v.Letter, secret); return; }
                 throw new IOException("Windows' BitLocker support is not in this environment" +
-                    (WinPeBuilder.IsWinPe() ? " - rebuild the rescue ISO with this version of DriveCloner (\"Build rescue ISO\" adds it)." : "."));
+                    (WinPeBuilder.IsWinPe() ? " - rebuild the rescue ISO with this version of Bedrock (\"Build rescue ISO\" adds it)." : "."));
             }
             uint rc;
             using (mo)
@@ -566,7 +566,7 @@ namespace DriveCloner
 
         public BitLockerGateForm(DiskInfo disk, List<BdeVolume> locked, bool needsFiles)
         {
-            Text = "DriveCloner - BitLocker";
+            Text = "Bedrock - BitLocker";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
@@ -657,7 +657,7 @@ namespace DriveCloner
             List<BdeVolume> still = BitLocker.LockedOn(disk);
             if (still.Count == 0) return true;
             return MessageBox.Show(this, "Drive " + BitLocker.Names(still) + " is still locked. " +
-                                   (needsFiles ? "Its files can't be read. Go on anyway?" : "Copy it as it is (encrypted)?"), "DriveCloner - BitLocker",
+                                   (needsFiles ? "Its files can't be read. Go on anyway?" : "Copy it as it is (encrypted)?"), "Bedrock - BitLocker",
                                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
         }
     }

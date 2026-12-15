@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Restore single files and folders from a backup. The backup is opened read-only by Windows' own tools (DISM mounts a
     // .wim, diskpart attaches a .vhd/.vhdx through a throw-away child disk), then this window browses it and robocopy copies
@@ -446,7 +446,7 @@ namespace DriveCloner
                 if ((Destination.TrimEnd('\\') + "\\").StartsWith(r.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
                 {
                     MessageBox.Show(this, live ? "That folder is on the drive you are copying from. Pick a folder on another drive, a USB stick or a network share."
-                                               : "That folder is inside the opened backup, which is read-only. Pick a folder on another drive.", "DriveCloner");
+                                               : "That folder is inside the opened backup, which is read-only. Pick a folder on another drive.", "Bedrock");
                     return;
                 }
             }

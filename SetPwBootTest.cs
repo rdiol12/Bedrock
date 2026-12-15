@@ -1,4 +1,4 @@
-// "DriveCloner.exe /setpw-boottest": runs ONLY inside the booted rescue USB (WinPE), and only when an attached disk
+// "Bedrock.exe /setpw-boottest": runs ONLY inside the booted rescue USB (WinPE), and only when an attached disk
 // carries a "DC_SETPW_BOOTTEST.flag" marker at its root - so in a normal boot it finds no flag and exits at once,
 // adding nothing to the UI. When the flag is present, it treats that disk as an offline Windows and, through the
 // real offline code path (OfflineLogin.SetOfflinePassword / RemoveAliasMember -> reg-load the SAM under the actual
@@ -13,7 +13,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class SetPwBootTest
     {

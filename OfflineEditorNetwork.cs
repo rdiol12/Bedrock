@@ -7,7 +7,7 @@ using System.Globalization;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed partial class OfflineEditorForm
     {

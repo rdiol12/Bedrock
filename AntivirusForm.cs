@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Tools > "Scan a drive for viruses": pick a drive, quick or full, ClamAV or this PC's Defender; results are listed
     // and can be moved to a quarantine folder on that drive.
@@ -332,8 +332,8 @@ namespace DriveCloner
                 if (problem == null) { moved++; it.ForeColor = Theme.Sub; it.Text = th.Name + "  (moved)"; it.Checked = false; }
                 else { failed++; if (why.Length == 0) why.Append(Path.GetFileName(th.File) + ": " + problem); }
             }
-            if (failed > 0) Bad(moved + " moved to \\DriveCloner-Quarantine on that drive; " + failed + " could not be: " + why);
-            else { lblStatus.ForeColor = Theme.Ok; lblStatus.Text = moved + " moved to \\DriveCloner-Quarantine\\" + stamp + " on that drive (quarantine.txt lists where each came from)."; }
+            if (failed > 0) Bad(moved + " moved to \\Bedrock-Quarantine on that drive; " + failed + " could not be: " + why);
+            else { lblStatus.ForeColor = Theme.Ok; lblStatus.Text = moved + " moved to \\Bedrock-Quarantine\\" + stamp + " on that drive (quarantine.txt lists where each came from)."; }
         }
 
         private void SaveReport()
@@ -345,7 +345,7 @@ namespace DriveCloner
                 if (sf.ShowDialog(this) != DialogResult.OK) return;
                 StringBuilder r = new StringBuilder();
                 DriveChoice d = cboDrive.SelectedItem as DriveChoice;
-                r.AppendLine("DriveCloner virus scan - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+                r.AppendLine("Bedrock virus scan - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
                 r.AppendLine("Drive: " + (d == null ? "?" : d.Text) + (rbQuick.Checked ? "  (quick)" : "  (full)"));
                 r.AppendLine("Scanner: " + cboEngine.Text);
                 r.AppendLine(summary);

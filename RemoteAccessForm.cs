@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // A rounded card that keeps its own background (the theme would otherwise give child labels the window colour).
     internal sealed class RemoteCard : Panel, IThemed
@@ -213,7 +213,7 @@ namespace DriveCloner
             }
             txtName.Text = s.Name;
             try { s.Save(folder); }
-            catch (Exception ex) { Bad("Could not save next to DriveCloner.exe (" + ex.Message.Split('\r')[0] + "). Run it from a folder you can write to."); return; }
+            catch (Exception ex) { Bad("Could not save next to Bedrock.exe (" + ex.Message.Split('\r')[0] + "). Run it from a folder you can write to."); return; }
             if (!s.Enabled || Preview) { ShowToolsState("Saved. " + (s.Enabled ? "Rebuild the rescue ISO to use it." : "Remote access is off for the next rescue ISO.")); return; }
 
             btnSave.Enabled = false;

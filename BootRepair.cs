@@ -9,7 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Full boot repair ("Windows doesn't start"). Built only on Windows' own boot tools, the same ones Microsoft's
     // Startup Repair and "bootrec /rebuildbcd" use underneath:
@@ -55,7 +55,7 @@ namespace DriveCloner
         public string Build = "";           // "26100"
         public Version FileVersion = new Version(0, 0);
         public bool Uefi, Bios;             // has winload.efi / winload.exe
-        public bool Running;                // the Windows DriveCloner runs on right now (never in the rescue USB)
+        public bool Running;                // the Windows Bedrock runs on right now (never in the rescue USB)
         public long Free, Size;
 
         public string Short { get { return Root.TrimEnd('\\') + " " + Name + (Build.Length > 0 ? " (build " + Build + ")" : ""); } }
@@ -135,7 +135,7 @@ namespace DriveCloner
     {
         public const int EspMb = 260;            // Microsoft's minimum for 4K-sector disks; fine for 512 too
         public const int ShrinkMb = 300;
-        public const string BackupFolder = "DriveCloner-BootBackup";
+        public const string BackupFolder = "Bedrock-BootBackup";
 
         // The scan is swapped out by the screenshot harness (no Windows there).
         public static Func<BootScan> ScanProvider = ScanWindows;
@@ -203,7 +203,7 @@ namespace DriveCloner
             return scan;
         }
 
-        // The DriveCloner stick itself (rescue boot media) has no business in the list.
+        // The Bedrock stick itself (rescue boot media) has no business in the list.
         private static bool IsRescueStick(DiskInfo di)
         {
             foreach (PartInfo p in di.Parts)
@@ -420,7 +420,7 @@ namespace DriveCloner
 
         private static int DiskPart(string commands, out string output)
         {
-            string script = Path.Combine(Path.GetTempPath(), "drivecloner-boot-" + Guid.NewGuid().ToString("N") + ".txt");
+            string script = Path.Combine(Path.GetTempPath(), "bedrock-boot-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllText(script, commands, Encoding.ASCII);
             try
             {
@@ -503,7 +503,7 @@ namespace DriveCloner
                 {
                     p.Esp = EspAction.Format;
                     Risk(p, "Format the damaged EFI partition on " + dn + " as FAT32 (anything still on it - other boot loaders - is lost).");
-                    if (running) p.Blockers.Add("The EFI partition of the Windows you are running can't be formatted from inside it. Start the PC from the DriveCloner rescue USB and repair from there.");
+                    if (running) p.Blockers.Add("The EFI partition of the Windows you are running can't be formatted from inside it. Start the PC from the Bedrock rescue USB and repair from there.");
                 }
                 else
                 {
@@ -521,7 +521,7 @@ namespace DriveCloner
                         if (onDisk.Free < 2L * 1024 * 1024 * 1024) p.Blockers.Add(onDisk.Root.TrimEnd('\\') + " needs at least 2 GB free space for the new EFI partition.");
                     }
                     else p.Blockers.Add(dn + " has no EFI partition, no free space and no Windows to make room on.");
-                    if (running) p.Blockers.Add("The boot partition of the Windows you are running can't be re-created from inside it. Start from the DriveCloner rescue USB.");
+                    if (running) p.Blockers.Add("The boot partition of the Windows you are running can't be re-created from inside it. Start from the Bedrock rescue USB.");
                 }
             }
             else

@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class Ventoy
     {
@@ -31,7 +31,7 @@ namespace DriveCloner
         {
             get
             {
-                string dir = AppDirOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DriveCloner");
+                string dir = AppDirOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bedrock");
                 Directory.CreateDirectory(dir);
                 return dir;
             }
@@ -388,7 +388,7 @@ namespace DriveCloner
         private static HttpWebRequest Request(string url)
         {
             HttpWebRequest r = (HttpWebRequest)WebRequest.Create(url);
-            r.UserAgent = "DriveCloner";
+            r.UserAgent = "Bedrock";
             r.AllowAutoRedirect = true;
             r.Timeout = 30000;
             r.ReadWriteTimeout = 60000;
@@ -655,14 +655,14 @@ namespace DriveCloner
             "   Restore-WIM.cmd  - a script that writes it onto a PC's disk",
             "",
             "EASIEST - from inside Windows:",
-            "   Open DriveCloner -> \"Restore a backup\" tab -> pick this .wim and the target",
+            "   Open Bedrock -> \"Restore a backup\" tab -> pick this .wim and the target",
             "   drive. (Do NOT restore onto the drive Windows is currently running from.)",
             "",
             "FROM THE RESCUE / BOOT-MENU DRIVE (to rewrite a PC's main disk):",
-            "   1. Copy this whole folder (the .wim AND Restore-WIM.cmd) onto your DriveCloner",
+            "   1. Copy this whole folder (the .wim AND Restore-WIM.cmd) onto your Bedrock",
             "      rescue / Ventoy USB.",
             "   2. Boot the target PC from that USB (one-time boot menu -> the USB, UEFI mode).",
-            "   3. When DriveCloner (WinPE) opens, close it to get a command prompt.",
+            "   3. When Bedrock (WinPE) opens, close it to get a command prompt.",
             "   4. Change to this folder, e.g.:   D:   then   cd \\Backups",
             "   5. Run:   Restore-WIM.cmd",
             "   6. It lists the disks - type the DISK NUMBER to restore onto (IT WILL BE",

@@ -1,8 +1,8 @@
 name: Test the disk tools on real disks
 
 # The tools that write to disks - partition manager, "Repair Windows startup", BitLocker unlock and "Convert to UEFI" - run against
-# virtual disks (VHD files attached with diskpart) on a Windows runner, through DriveCloner's own code
-# (DriveCloner.exe /disktools-selftest). Every partition is filled with random files first and their MD5s are
+# virtual disks (VHD files attached with diskpart) on a Windows runner, through Bedrock's own code
+# (Bedrock.exe /disktools-selftest). Every partition is filled with random files first and their MD5s are
 # compared after each change. Runs on every pull request that changes code and on every merge to main.
 on:
   push:
@@ -21,11 +21,11 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v4
 
-      - name: Build DriveCloner.exe
+      - name: Build Bedrock.exe
         shell: cmd
         run: |
           set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          "%CSC%" /nologo /target:winexe /optimize+ /win32manifest:app.manifest /out:DriveCloner.exe ^
+          "%CSC%" /nologo /target:winexe /optimize+ /win32manifest:app.manifest /out:Bedrock.exe ^
             /r:System.Management.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
             /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.ServiceProcess.dll ^
             *.cs
@@ -46,7 +46,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-partitions.log', 'partitions' -Wait -PassThru
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-partitions.log', 'partitions' -Wait -PassThru
           Get-Content D:\dt-partitions.log
           if ($p.ExitCode -ne 0) { throw "Partition manager test failed." }
 
@@ -54,7 +54,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-boot.log', 'boot' -Wait -PassThru
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-boot.log', 'boot' -Wait -PassThru
           Get-Content D:\dt-boot.log
           if ($p.ExitCode -ne 0) { throw "Boot repair test failed." }
 
@@ -62,7 +62,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-bitlocker.log', 'bitlocker' -Wait -PassThru
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-bitlocker.log', 'bitlocker' -Wait -PassThru
           Get-Content D:\dt-bitlocker.log
           if ($p.ExitCode -ne 0) { throw "BitLocker unlock test failed." }
 
@@ -70,7 +70,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-mbr2gpt.log', 'mbr2gpt' -Wait -PassThru
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-mbr2gpt.log', 'mbr2gpt' -Wait -PassThru
           Get-Content D:\dt-mbr2gpt.log
           if ($p.ExitCode -ne 0) { throw "Convert to UEFI test failed." }
 
@@ -78,6 +78,6 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-capture.log', 'capture' -Wait -PassThru
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-capture.log', 'capture' -Wait -PassThru
           Get-Content D:\dt-capture.log -Encoding UTF8
           if ($p.ExitCode -ne 0) { throw "Capture this PC test failed." }

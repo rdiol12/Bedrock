@@ -18,13 +18,13 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Recently used SMB shares (path + user, and optionally a password), so the Network (SMB) dialog can offer them again.
     // Kept in two places:
-    //  - this PC's app folder (%LOCALAPPDATA%\DriveCloner\saved-shares.txt). Only here is a password ever stored, and only
+    //  - this PC's app folder (%LOCALAPPDATA%\Bedrock\saved-shares.txt). Only here is a password ever stored, and only
     //    encrypted with Windows DPAPI for the current user - it can't be read on another PC or by another account.
-    //  - the boot USB (the drive holding DriveClonerPE.iso, or labelled Ventoy), as DriveCloner-shares.txt. Paths and user
+    //  - the boot USB (the drive holding BedrockPE.iso, or labelled Ventoy), as Bedrock-shares.txt. Paths and user
     //    names only, never a password. WinPE runs from a RAM drive that is wiped on every boot, so this is what lets the
     //    rescue USB remember shares between boots (and carries shares used on a normal PC over to the rescue USB).
     internal sealed class SavedShare
@@ -48,7 +48,7 @@ namespace DriveCloner
     {
         private const int MaxShares = 10;
         private const string LocalName = "saved-shares.txt";
-        private const string UsbName = "DriveCloner-shares.txt";
+        private const string UsbName = "Bedrock-shares.txt";
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("DriveCloner.SavedShares.v1");
 
         // Passwords can be remembered only on a normal Windows: in WinPE the DPAPI keys live on the RAM drive and are
@@ -69,7 +69,7 @@ namespace DriveCloner
                 {
                     if (!di.IsReady || di.DriveType == DriveType.CDRom || di.DriveType == DriveType.Network) continue;
                     if (string.Equals(di.Name, Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase)) continue;
-                    if (File.Exists(Path.Combine(di.Name, "DriveClonerPE.iso")) ||
+                    if (Legacy.AnyExists(di.Name, "BedrockPE.iso") ||
                         string.Equals(di.VolumeLabel, "Ventoy", StringComparison.OrdinalIgnoreCase))
                         return di.Name;
                 }
@@ -86,7 +86,7 @@ namespace DriveCloner
             Dictionary<string, SavedShare> all = new Dictionary<string, SavedShare>();
             ReadInto(all, LocalFile, true);
             string usb = BootUsbRoot();
-            if (usb != null) ReadInto(all, Path.Combine(usb, UsbName), false);
+            if (usb != null) foreach (string n in Legacy.Names(UsbName)) ReadInto(all, Path.Combine(usb, n), false);
             if (all.Count == 0) MigrateLastShare(all);
             List<SavedShare> list = new List<SavedShare>(all.Values);
             list.Sort(delegate(SavedShare a, SavedShare b) { return b.LastUsed.CompareTo(a.LastUsed); });
@@ -130,7 +130,7 @@ namespace DriveCloner
         {
             try
             {
-                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\DriveCloner"))
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Bedrock"))
                 {
                     if (k == null) return;
                     string unc = k.GetValue("LastShare") as string;
@@ -167,8 +167,8 @@ namespace DriveCloner
         private static void Save(List<SavedShare> list)
         {
             if (list.Count > MaxShares) list.RemoveRange(MaxShares, list.Count - MaxShares);
-            StringBuilder local = new StringBuilder("# DriveCloner saved network shares. Passwords are encrypted for this Windows account only.\r\n");
-            StringBuilder usb = new StringBuilder("# DriveCloner saved network shares (no passwords are ever stored here).\r\n");
+            StringBuilder local = new StringBuilder("# Bedrock saved network shares. Passwords are encrypted for this Windows account only.\r\n");
+            StringBuilder usb = new StringBuilder("# Bedrock saved network shares (no passwords are ever stored here).\r\n");
             foreach (SavedShare s in list)
             {
                 string head = s.Unc.Replace("\t", " ") + "\t" + s.User.Replace("\t", " ") + "\t" +
@@ -213,7 +213,7 @@ namespace DriveCloner
             try
             {
                 bool ok = protect
-                    ? CryptProtectData(ref inB, "DriveCloner share", ref ent, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, ref outB)
+                    ? CryptProtectData(ref inB, "Bedrock share", ref ent, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, ref outB)
                     : CryptUnprotectData(ref inB, IntPtr.Zero, ref ent, IntPtr.Zero, IntPtr.Zero, CRYPTPROTECT_UI_FORBIDDEN, ref outB);
                 if (!ok || outB.pbData == IntPtr.Zero) return null;
                 byte[] r = new byte[outB.cbData];
@@ -265,7 +265,7 @@ namespace DriveCloner
         {
             this.forRestore = forRestore;
             pickFolder = !forRestore && suggestedFile == null;   // "Capture this PC": the folder and name are picked after
-            Text = forRestore ? "DriveCloner - Restore from network (SMB)" : "DriveCloner - Network destination (SMB)";
+            Text = forRestore ? "Bedrock - Restore from network (SMB)" : "Bedrock - Network destination (SMB)";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(480, 330);
@@ -523,7 +523,7 @@ namespace DriveCloner
         {
             using (Form f = new Form())
             {
-                f.Text = "DriveCloner - " + title;
+                f.Text = "Bedrock - " + title;
                 f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false;
                 f.StartPosition = FormStartPosition.CenterParent; f.ClientSize = new Size(380, 290);
                 Label l = new Label(); l.Text = prompt; l.SetBounds(12, 10, 356, 18);
@@ -904,7 +904,7 @@ namespace DriveCloner
         [System.Runtime.InteropServices.DllImport("advapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         private static extern uint ControlTrace(ulong handle, string name, IntPtr props, uint code);
 
-        private const string TraceName = "DriveClonerWlan";
+        private const string TraceName = "BedrockWlan";
         private static string etlPath;
         private static ulong traceHandle;
         private static string traceNote = "";
@@ -920,7 +920,7 @@ namespace DriveCloner
                 {
                     if (!di.IsReady || di.DriveType == DriveType.CDRom || di.DriveType == DriveType.Network) continue;
                     if (string.Equals(di.Name, Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase)) continue;
-                    if (File.Exists(Path.Combine(di.Name, "DriveClonerPE.iso")) ||
+                    if (Legacy.AnyExists(di.Name, "BedrockPE.iso") ||
                         string.Equals(di.VolumeLabel, "Ventoy", StringComparison.OrdinalIgnoreCase))
                         return di.Name;
                 }
@@ -960,7 +960,7 @@ namespace DriveCloner
             if (!WinPeBuilder.IsWinPe()) return;
             try
             {
-                string etl = Path.Combine(TraceFolder(), "DriveCloner-wifi-trace.etl");
+                string etl = Path.Combine(TraceFolder(), "Bedrock-wifi-trace.etl");
                 IntPtr stop = NewTraceProps(null);
                 try { ControlTrace(0, TraceName, stop, 1); } finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(stop); }
                 try { File.Delete(etl); } catch (Exception) { }
@@ -1011,7 +1011,7 @@ namespace DriveCloner
         }
 
         // Collects everything needed to diagnose a WiFi-service failure inside WinPE (event logs, service states, the
-        // adapter, registry, data folder) and saves it as DriveCloner-wifi-report.txt on the boot USB (and in TEMP),
+        // adapter, registry, data folder) and saves it as Bedrock-wifi-report.txt on the boot USB (and in TEMP),
         // so it can be read later on a normal PC. Returns where it was saved.
         private static string WriteWifiReport(string failure)
         {
@@ -1025,7 +1025,7 @@ namespace DriveCloner
             };
             try
             {
-                r.Append("DriveCloner WiFi report  ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append("\r\n");
+                r.Append("Bedrock WiFi report  ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append("\r\n");
                 r.Append("WinPE: ").Append(WinPeBuilder.IsWinPe()).Append("   ntdll: ");
                 try { r.Append(FileVersionInfo.GetVersionInfo(Path.Combine(Environment.SystemDirectory, "ntdll.dll")).FileVersion); } catch (Exception) { }
                 r.Append("\r\nFailure: ").Append(failure).Append("\r\n\r\n=== services ===\r\n");
@@ -1048,7 +1048,7 @@ namespace DriveCloner
                 catch (Exception ex) { r.Append("(WMI failed: ").Append(ex.Message.Split('\r')[0]).Append(")\r\n"); }
 
                 // (WinPE keeps no event-log files, so the WiFi service's own messages come from the ETW trace instead.)
-                r.Append("\r\n=== ETW trace ===\r\n").Append(etlPath != null ? "captured: DriveCloner-wifi-trace.etl (copied next to this report)\r\n"
+                r.Append("\r\n=== ETW trace ===\r\n").Append(etlPath != null ? "captured: Bedrock-wifi-trace.etl (copied next to this report)\r\n"
                                                                                : "not captured: " + traceNote + "\r\n");
                 if (etlPath != null && traceNote.Length > 0) r.Append("trace notes:").Append(traceNote).Append("\r\n");
 
@@ -1063,22 +1063,22 @@ namespace DriveCloner
             catch (Exception ex) { r.Append("\r\n(report incomplete: ").Append(ex.Message).Append(")\r\n"); }
 
             string saved = null;
-            string name = "DriveCloner-wifi-report.txt";
+            string name = "Bedrock-wifi-report.txt";
             try { string t = Path.Combine(Path.GetTempPath(), name); File.WriteAllText(t, r.ToString(), Encoding.UTF8); saved = t; } catch (Exception) { }
-            // Also onto the boot USB: the drive that holds DriveClonerPE.iso (Ventoy data partition), else every removable drive.
+            // Also onto the boot USB: the drive that holds BedrockPE.iso (Ventoy data partition), else every removable drive.
             foreach (DriveInfo di in DriveInfo.GetDrives())
             {
                 try
                 {
                     if (!di.IsReady || di.DriveType == DriveType.CDRom || di.DriveType == DriveType.Network) continue;
                     if (string.Equals(di.Name, Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase)) continue;
-                    bool bootUsb = File.Exists(Path.Combine(di.Name, "DriveClonerPE.iso")) ||
+                    bool bootUsb = Legacy.AnyExists(di.Name, "BedrockPE.iso") ||
                                    string.Equals(di.VolumeLabel, "Ventoy", StringComparison.OrdinalIgnoreCase);
                     if (!bootUsb && di.DriveType != DriveType.Removable) continue;
                     string p = Path.Combine(di.Name, name);
                     File.WriteAllText(p, r.ToString(), Encoding.UTF8);
                     saved = p;
-                    string etlHere = Path.Combine(di.Name, "DriveCloner-wifi-trace.etl");
+                    string etlHere = Path.Combine(di.Name, "Bedrock-wifi-trace.etl");
                     if (etlPath != null && File.Exists(etlPath) && !string.Equals(etlPath, etlHere, StringComparison.OrdinalIgnoreCase))
                         try { File.Copy(etlPath, etlHere, true); } catch (Exception) { }
                 }
@@ -1422,7 +1422,7 @@ namespace DriveCloner
         {
             bool safe = !ssid.EndsWith("\\", StringComparison.Ordinal);
             foreach (char c in ssid) if (c == '"' || c < 32 || c == 127) safe = false;
-            return safe ? ssid : "DriveCloner-" + Hex(ssidBytes);
+            return safe ? ssid : "Bedrock-" + Hex(ssidBytes);
         }
 
         // Locale-independent "is there a saved profile with this name": export it and see whether a file appears.
@@ -1448,7 +1448,7 @@ namespace DriveCloner
         // auth is "open", "WPA2PSK" or "WPA3SAE". WPA3-SAE always uses AES; so does WPA2-PSK here.
         private static string BuildProfileXml(string profile, string ssid, byte[] ssidBytes, string password, bool hexKey, bool autoConnect, string auth)
         {
-            // In WinPE the profile auto-connects; on a normal PC it is "manual" so DriveCloner does not leave an
+            // In WinPE the profile auto-connects; on a normal PC it is "manual" so Bedrock does not leave an
             // auto-joining network behind.
             string head = "<?xml version=\"1.0\"?>\r\n<WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\">\r\n" +
                           "<name>" + Esc(profile) + "</name>\r\n" +
@@ -1559,8 +1559,8 @@ namespace DriveCloner
         }
     }
 
-    // Builds a bootable DriveCloner WinPE ISO entirely in-process (no build-winpe.cmd, no command prompt).
+    // Builds a bootable Bedrock WinPE ISO entirely in-process (no build-winpe.cmd, no command prompt).
     // It drives the Windows ADK tools (copype / dism / MakeWinPEMedia) - installing the ADK silently if
-    // it is missing - mounts boot.wim, adds the packages DriveCloner needs, injects drivers, embeds the
+    // it is missing - mounts boot.wim, adds the packages Bedrock needs, injects drivers, embeds the
     // app with an auto-launch startnet.cmd, and produces the ISO.
 }

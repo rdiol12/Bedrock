@@ -10,7 +10,7 @@ using System.Management;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // ------------------------------------------------------------------------------------
     //  Disk health: SMART status, temperature, wear and the error counters that predict a dying drive, read with
@@ -18,7 +18,7 @@ namespace DriveCloner
     //  When smartctl is not available, Windows' own storage health (MSFT_PhysicalDisk + its reliability counters)
     //  gives a shorter answer. Plus a read-only surface scan that reads every sector and lists the unreadable ones.
     //
-    //  smartctl.exe is looked for next to DriveCloner.exe (the rescue USB builders copy it there), else the official
+    //  smartctl.exe is looked for next to Bedrock.exe (the rescue USB builders copy it there), else the official
     //  Windows installer of a pinned version is downloaded from SourceForge, checked against its SHA-256, and only
     //  smartctl.exe + drivedb.h are unpacked from it with the installer's own silent "extract only" switches.
     // ------------------------------------------------------------------------------------
@@ -76,7 +76,7 @@ namespace DriveCloner
         public static Func<int, HealthReport> Provider = ReadReal;
 
         private static string AppDir() { try { return Path.GetDirectoryName(Application.ExecutablePath) ?? "."; } catch (Exception) { return "."; } }
-        private static string TempDir() { return Path.Combine(Path.GetTempPath(), @"DriveCloner\smartmontools"); }
+        private static string TempDir() { return Path.Combine(Path.GetTempPath(), @"Bedrock\smartmontools"); }
 
         public static string Find()
         {
@@ -96,10 +96,10 @@ namespace DriveCloner
         {
             string have = Find();
             if (have != null) return have;
-            if (job != null) job.Log("smartctl (smartmontools " + Version + ", GPL) is not next to DriveCloner.exe - downloading it from SourceForge...");
+            if (job != null) job.Log("smartctl (smartmontools " + Version + ", GPL) is not next to Bedrock.exe - downloading it from SourceForge...");
             string tmp = TempDir();
             Directory.CreateDirectory(tmp);
-            string setup = Path.Combine(Path.GetTempPath(), @"DriveCloner\smartmontools-" + Version + "-setup.exe");
+            string setup = Path.Combine(Path.GetTempPath(), @"Bedrock\smartmontools-" + Version + "-setup.exe");
             try
             {
                 Ventoy.PrepareNetwork();
@@ -107,8 +107,8 @@ namespace DriveCloner
             }
             catch (Exception ex)
             {
-                throw new IOException("smartctl (the disk health reader) is not next to DriveCloner.exe and could not be downloaded (" + ex.Message +
-                    "). Connect to the internet once, or put smartctl.exe (smartmontools, bin folder) next to DriveCloner.exe.");
+                throw new IOException("smartctl (the disk health reader) is not next to Bedrock.exe and could not be downloaded (" + ex.Message +
+                    "). Connect to the internet once, or put smartctl.exe (smartmontools, bin folder) next to Bedrock.exe.");
             }
             try
             {
@@ -130,7 +130,7 @@ namespace DriveCloner
                 string db = Path.Combine(dest, @"bin\drivedb.h");
                 if (File.Exists(db)) File.Copy(db, Path.Combine(tmp, "drivedb.h"), true);
                 WriteNotice(tmp);
-                // Next to DriveCloner.exe too when that folder is writable, so the next rescue USB build takes it along.
+                // Next to Bedrock.exe too when that folder is writable, so the next rescue USB build takes it along.
                 try { CopyFiles(tmp, AppDir()); } catch (Exception) { }
                 try { Directory.Delete(dest, true); } catch (Exception) { }
                 if (job != null) job.Log("smartctl " + Version + " is ready.");
@@ -156,7 +156,7 @@ namespace DriveCloner
                 "Its source code: https://sourceforge.net/projects/smartmontools/files/smartmontools/" + Version + "/smartmontools-" + Version + ".tar.gz\r\n");
         }
 
-        // For the rescue USB builders: puts smartctl (when it can be had) into the image's DriveCloner folder. Never fails the build.
+        // For the rescue USB builders: puts smartctl (when it can be had) into the image's Bedrock folder. Never fails the build.
         public static void CopyInto(Job job, string appDir)
         {
             try

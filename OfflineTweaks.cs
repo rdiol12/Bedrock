@@ -10,7 +10,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // ---- quick fixes ----------------------------------------------------------------------------------------------
 

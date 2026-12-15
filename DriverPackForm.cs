@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Tools > "Driver pack": puts Snappy Driver Installer Origin and its driver packs on the USB stick, indexes them,
     // and shows which of this PC's devices lack a driver and whether the pack has one (DriverPack.cs does the work).
@@ -106,7 +106,7 @@ namespace DriveCloner
 
         private sealed class DriveChoice
         {
-            public string Root, Text;   // Root = <drive>\DriveCloner-tools
+            public string Root, Text;   // Root = <drive>\Bedrock-tools
             public override string ToString() { return Text; }
         }
 
@@ -269,7 +269,7 @@ namespace DriveCloner
         // Screenshots.
         internal void Fake(string drive, string state, Color stateColor, string stateSub, string[] rows, string pcLine, string status)
         {
-            cboDrive.Items.Add(new DriveChoice { Root = "E:\\DriveCloner-tools", Text = drive }); cboDrive.SelectedIndex = 0;
+            cboDrive.Items.Add(new DriveChoice { Root = "E:\\Bedrock-tools", Text = drive }); cboDrive.SelectedIndex = 0;
             lblState.Text = state; lblState.ForeColor = stateColor; lblStateSub.Text = stateSub;
             foreach (string r in rows) lstPc.Items.Add(r);
             if (pcLine != null) lblPc.Text = pcLine;

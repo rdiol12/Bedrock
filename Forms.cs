@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class EraseConfirm : Form
     {
@@ -127,7 +127,7 @@ namespace DriveCloner
                 " -m 1000 -a 0 --username \"" + pwdumpPath + "\" \"" + (wordlist ?? "rockyou.txt") + "\"" + ruleShown);
             if (exe == null)
             {
-                job.Log("(hashcat.exe was not found next to DriveCloner or on PATH - put it there to launch it automatically.)");
+                job.Log("(hashcat.exe was not found next to Bedrock or on PATH - put it there to launch it automatically.)");
                 return;
             }
             if (wordlist == null) return;
@@ -216,7 +216,7 @@ namespace DriveCloner
         }
     }
 
-    // "Deployment settings": what DriveCloner adds to a restored Windows image so it sets itself up unattended.
+    // "Deployment settings": what Bedrock adds to a restored Windows image so it sets itself up unattended.
     internal sealed class ProvisionForm : Form
     {
         private readonly CheckBox chkOn = new FluentCheck();
@@ -252,7 +252,7 @@ namespace DriveCloner
             L("* = random.  Tokens: %SERIAL%  %ASSET%  %RAND4%   e.g.  LAB-%SERIAL%", 310, y, 320);
             y += 30;
             L("Asset tag:", 14, y, 110); txtAsset.Text = o.AssetTag; txtAsset.SetBounds(130, y, 170, 23);
-            L("(saved in the PC's registry: HKLM\\SOFTWARE\\DriveCloner)", 310, y, 320);
+            L("(saved in the PC's registry: HKLM\\SOFTWARE\\Bedrock)", 310, y, 320);
             y += 30;
             L("Local admin user:", 14, y, 110); txtUser.Text = o.AdminUser; txtUser.SetBounds(130, y, 170, 23);
             L("Password:", 310, y, 60); txtPw.Text = o.AdminPassword; txtPw.UseSystemPasswordChar = true; txtPw.SetBounds(376, y, 250, 23);
@@ -309,7 +309,7 @@ namespace DriveCloner
                 if (txtDomain.Text.Trim().Length > 0 && (txtDomUser.Text.Trim().Length == 0 || txtDomPw.Text.Length == 0))
                 {
                     MessageBox.Show(this, "A domain join needs the user name and password of an account that may join PCs to the domain.",
-                        "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 o.Enabled = chkOn.Checked;
@@ -395,7 +395,7 @@ namespace DriveCloner
                     if (txtNote.Text.Trim().Length == 0) { if (File.Exists(n)) File.Delete(n); }
                     else File.WriteAllText(n, txtNote.Text, Encoding.UTF8);
                 }
-                catch (Exception ex) { MessageBox.Show(this, "The note could not be saved: " + ex.Message, "DriveCloner"); }
+                catch (Exception ex) { MessageBox.Show(this, "The note could not be saved: " + ex.Message, "Bedrock"); }
             };
             use.Click += delegate
             {
@@ -414,7 +414,7 @@ namespace DriveCloner
         {
             list.Items.Clear();
             string folder = txtFolder.Text.Trim().Trim('"');
-            if (!Directory.Exists(folder)) { MessageBox.Show(this, "That folder was not found.", "DriveCloner"); return; }
+            if (!Directory.Exists(folder)) { MessageBox.Show(this, "That folder was not found.", "Bedrock"); return; }
             Cursor = Cursors.WaitCursor;
             try
             {
@@ -440,9 +440,9 @@ namespace DriveCloner
                         it.Tag = f; list.Items.Add(it);
                     }
                 }
-                if (list.Items.Count == 0) MessageBox.Show(this, "No .wim images are in that folder.", "DriveCloner");
+                if (list.Items.Count == 0) MessageBox.Show(this, "No .wim images are in that folder.", "Bedrock");
             }
-            catch (Exception ex) { MessageBox.Show(this, "Could not read that folder: " + ex.Message, "DriveCloner"); }
+            catch (Exception ex) { MessageBox.Show(this, "Could not read that folder: " + ex.Message, "Bedrock"); }
             finally { Cursor = Cursors.Default; }
         }
     }

@@ -10,7 +10,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace DriveCloner
+namespace Bedrock
 {
 // =====================================================================================
 //  IMAGING HELPERS  (C# 5 / .NET Framework 4.x, BCL only, x64 and x86 safe)

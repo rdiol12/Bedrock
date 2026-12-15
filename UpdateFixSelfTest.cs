@@ -1,4 +1,4 @@
-// "DriveCloner.exe /updatefix-selftest <Windows root> <log file>": the "Fix a bad update" reader against a copy of a
+// "Bedrock.exe /updatefix-selftest <Windows root> <log file>": the "Fix a bad update" reader against a copy of a
 // real Windows (CI builds one from the build machine: its registry, added drivers, filtered event logs and a kernel
 // triage dump made without crashing). Reads everything the window shows, pauses and resumes updates, turns a driver
 // off and undoes it. Exit code 0 = everything passed.
@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class UpdateFixSelfTest
     {

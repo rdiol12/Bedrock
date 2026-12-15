@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // "Encrypted vault" backups and restores (see Vault.cs). Kept in its own file so the rest of MainForm only has
     // small hooks: the vault checkbox on the backup tab and the vault pick on the restore tab.
@@ -18,7 +18,7 @@ namespace DriveCloner
 
         private static string VaultFolderFor(string folder)
         {
-            return Path.Combine(folder, "DriveCloner-vault");
+            return Legacy.Existing(folder, "Bedrock-vault");   // a vault made under the app's old name is used as is
         }
 
         private static string VaultTag(string text)
@@ -78,7 +78,7 @@ namespace DriveCloner
             string driveLabel = src.Name.Length > 0 ? src.Name : "disk " + src.Number;
             string fileName = SafeName(src.Name) + "-" + VaultTag(src.Serial.Length > 0 ? src.Serial : "disk" + src.Number) + ".img";
             List<string> tags = new List<string>();
-            tags.Add("drivecloner");
+            tags.Add("bedrock");
             tags.Add("drive:" + VaultTag(driveLabel));
             tags.Add("disk:" + VaultTag(ResumeKey(src)));
 

@@ -60,13 +60,13 @@ SCREENS = {
 # on the previous screen), "type:<text>" (typed), "key:<name>" or None (first screen).
 WALKS = {
     "rescue-usb-tour": [
-        ("01-desktop-with-app", "The rescue USB boots straight into DriveCloner on its own desktop", None),
+        ("01-desktop-with-app", "The rescue USB boots straight into Bedrock on its own desktop", None),
         ("02-desktop", "Minimise it: desktop icons, taskbar and clock, like normal Windows", [590, 776]),
         ("03-start-menu", "Start menu: every tool on the USB, by category", [542, 776]),
         ("04-start-disk-tools", "Pick a category to narrow the list", [344, 262]),
         ("05-start-search", "Or just type to search (here: \"pass\" for password tools)", "type:pass"),
         ("06-this-pc", "\"This PC\" opens a real file manager for the PC's drives", [46, 140]),
-        ("07-app-from-taskbar", "Back to DriveCloner from the taskbar", [590, 776]),
+        ("07-app-from-taskbar", "Back to Bedrock from the taskbar", [590, 776]),
         ("08-app-all-tools", "All tools: backup, restore, repair, passwords, network and more", [214, 145]),
     ],
     "backup-restore-copy": [
@@ -74,9 +74,9 @@ WALKS = {
         ("09-task-backup", "Back up a drive: pick the drive, what to save, and where (3 steps)", [233, 185]),
         ("33-task-backup-log", "Every step is written to the log: open it any time", [743, 720]),
         ("10-task-capture", "Capture this PC: the installed Windows to one .wim file", [236, 225]),
-        ("11-task-restore", "Restore a backup: choose the backup and the drive to put it on", [238, 305]),
+        ("11-task-restore", "Restore a backup: choose the backup and the drive to put it on", [238, 265]),
         ("39-pccheck", "Before a restore: \"will it run on this PC?\" (firmware, TPM, CPU, size, drivers)", "type:run on this"),
-        ("12-task-copy", "Copy drive to drive: sector by sector, straight across", [243, 345]),
+        ("12-task-copy", "Copy drive to drive: sector by sector, straight across", [243, 305]),
     ],
     "home-drive-menu": [
         ("home-partition-menu", "Click a partition: browse files, format, letter, resize, delete...", None),

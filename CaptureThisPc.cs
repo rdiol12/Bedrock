@@ -9,7 +9,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // One installed Windows found on the PC's drives.
     internal sealed class PcWindows
@@ -139,7 +139,7 @@ namespace DriveCloner
         {
             return "Captured from " + (w.PcName.Length > 0 ? w.PcName : "drive " + w.Letter + ":") +
                    (w.Build.Length > 0 ? " (build " + w.Build + ")" : "") + " on " +
-                   DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " by DriveCloner" +
+                   DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " by Bedrock" +
                    (w.Generalized ? ", generalized" : "");
         }
 

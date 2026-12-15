@@ -9,7 +9,7 @@ try {
     $want = if ($Arch -eq 'arm64') { 'arm64' } else { 'x64' }
     $url = $null
     try {
-        $rel = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'drivecloner-build' } 'https://api.github.com/repos/derceg/explorerplusplus/releases/latest'
+        $rel = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'bedrock-build' } 'https://api.github.com/repos/derceg/explorerplusplus/releases/latest'
         $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -match $want } | Select-Object -First 1
         if ($asset) { $url = $asset.browser_download_url }
     } catch { Write-Host "Could not read the Explorer++ release list: $($_.Exception.Message)" }

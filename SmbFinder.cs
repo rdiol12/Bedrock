@@ -10,7 +10,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // A network path split into its parts: \\host\share\rest. Share and Rest may be empty.
     internal sealed class SmbPath
