@@ -17,8 +17,8 @@ namespace DriveCloner
         private readonly FleetServer server = new FleetServer();
         private readonly ListView list = new ListView();
         private readonly Label lblTitle = new Label(), lblSub = new Label(), lblServer = new Label();
-        private readonly Button btnView = new FluentButton(), btnDeploy = new FluentButton(),
-                               btnCopyWim = new FluentButton(), btnRemove = new FluentButton();
+        private readonly Button btnView = new FluentButton(), btnInstall = new FluentButton(), btnDeploy = new FluentButton(),
+                               btnCopyWim = new FluentButton(), btnJobs = new FluentButton(), btnRemove = new FluentButton();
         private readonly TextBox log = new TextBox();
         private readonly Timer refresh = new Timer();
         private Font titleFont;
@@ -57,12 +57,16 @@ namespace DriveCloner
             list.SelectedIndexChanged += delegate { UpdateButtons(); };
 
             btnView.Text = "View screen"; ((FluentButton)btnView).Primary = true;
+            btnInstall.Text = "Install software...";
             btnDeploy.Text = "Deploy image...";
             btnCopyWim.Text = "Copy WIM...";
+            btnJobs.Text = "Jobs...";
             btnRemove.Text = "Remove";
             btnView.Click += delegate { ToggleView(); };
+            btnInstall.Click += delegate { PushInstall(); };
             btnDeploy.Click += delegate { PushDeploy(false); };
             btnCopyWim.Click += delegate { PushDeploy(true); };
+            btnJobs.Click += delegate { ShowJobs(); };
             btnRemove.Click += delegate { RemoveSelected(); };
 
             log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical;
@@ -70,11 +74,11 @@ namespace DriveCloner
             log.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
             log.BackColor = Theme.Cur.Card;
 
-            foreach (Button b in new Button[] { btnView, btnDeploy, btnCopyWim, btnRemove }) b.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            foreach (Button b in new Button[] { btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnRemove }) b.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             LayoutButtons();
             Resize += delegate { LayoutButtons(); };
 
-            Controls.AddRange(new Control[] { lblTitle, lblSub, lblServer, list, btnView, btnDeploy, btnCopyWim, btnRemove, log });
+            Controls.AddRange(new Control[] { lblTitle, lblSub, lblServer, list, btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnRemove, log });
 
             server.Changed += delegate { try { BeginInvoke((MethodInvoker)RefreshList); } catch (Exception) { } };
             server.Log += delegate(string line) { try { BeginInvoke((MethodInvoker)delegate { AddLog(line); }); } catch (Exception) { } };
@@ -92,11 +96,13 @@ namespace DriveCloner
 
         private void LayoutButtons()
         {
-            int y = list.Bottom + 10, h = 30;
-            btnView.SetBounds(20, y, 120, h);
-            btnDeploy.SetBounds(150, y, 120, h);
-            btnCopyWim.SetBounds(280, y, 110, h);
-            btnRemove.SetBounds(400, y, 90, h);
+            int y = list.Bottom + 10, h = 30, x = 20;
+            btnView.SetBounds(x, y, 112, h); x += 118;
+            btnInstall.SetBounds(x, y, 132, h); x += 138;
+            btnDeploy.SetBounds(x, y, 116, h); x += 122;
+            btnCopyWim.SetBounds(x, y, 96, h); x += 102;
+            btnJobs.SetBounds(x, y, 78, h); x += 84;
+            btnRemove.SetBounds(x, y, 84, h);
         }
 
         private void StartServer()
@@ -166,8 +172,10 @@ namespace DriveCloner
             FleetPc p = Selected();
             bool online = p != null && p.Online;
             btnView.Enabled = online;
+            btnInstall.Enabled = online;
             btnDeploy.Enabled = online;
             btnCopyWim.Enabled = online;
+            btnJobs.Enabled = p != null;
             btnRemove.Enabled = p != null;
             if (p != null) btnView.Text = p.ViewWanted ? "Stop viewing" : "View screen";
         }
@@ -227,6 +235,34 @@ namespace DriveCloner
         }
 
         // ---- deploy / copy WIM ----
+
+        private void PushInstall()
+        {
+            FleetPc p = Selected();
+            if (p == null) return;
+            using (InstallSoftwareDialog d = new InstallSoftwareDialog(p.Name))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                string err;
+                FleetJob j = d.BuildJob(out err);
+                if (j == null)
+                {
+                    MessageBox.Show(this, err, "Install software", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                server.QueueJob(p.Id, j);
+                AddLog("Queued " + FleetServer.JobLabel(j) + " on " + p.Name + " (" + j.TimingText() +
+                       "). The agent runs it quietly and reports back; see Jobs for its state.");
+            }
+        }
+
+        private void ShowJobs()
+        {
+            FleetPc p = Selected();
+            if (p == null) return;
+            using (FleetJobsForm f = new FleetJobsForm(server, p.Id, p.Name.Length > 0 ? p.Name : p.Id.Substring(0, 8)))
+                f.ShowDialog(this);
+        }
 
         private void PushDeploy(bool wim)
         {

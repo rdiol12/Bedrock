@@ -17,7 +17,9 @@ namespace DriveCloner
     // it stops and tidies up the moment its config is removed ("Completely remove").
     internal static class FleetAgent
     {
-        private const int PollSeconds = 8;
+        // A relaxed check-in: the agent sits idle between polls and uses the network only to check in or report a job,
+        // so it is a feather-light background process. 30 s is responsive enough for "view screen" and job pushes.
+        internal const int PollSeconds = 30;
 
         // ---------- enrolment / install / remove ----------
 
@@ -326,6 +328,14 @@ namespace DriveCloner
             if (withState)
             {
                 b.Append("&vnc=").Append(viewing ? "1" : "0");
+                FleetJob a = active;
+                if (a != null)
+                {
+                    // Tells the console the agent still holds this job (so it is not re-sent) and its live state, every
+                    // poll - cheap and idempotent, so a lost poll never loses the job's status.
+                    b.Append("&working=").Append(Fleet.Enc(a.Id));
+                    b.Append("&jobst=").Append(Fleet.Enc(a.Id + "|" + (liveState ?? "") + "|" + (liveNote ?? "")));
+                }
                 if (pendingJobResult != null) { b.Append("&jobdone=").Append(Fleet.Enc(pendingJobResult)); pendingJobResult = null; }
             }
             return b.ToString();
@@ -338,7 +348,9 @@ namespace DriveCloner
         }
 
         private volatile string pendingJobResult;
-        private volatile bool jobRunning;
+        private volatile FleetJob active;      // the job the agent currently holds (waiting or running); null when none
+        private volatile string liveState;     // reported to the console every poll while a job is held
+        private volatile string liveNote;
 
         public void Tick()
         {
@@ -379,57 +391,204 @@ namespace DriveCloner
 
         private void StartJob(string spec)
         {
-            if (jobRunning) return;
+            if (active != null) return;   // one job at a time per PC (gated jobs can wait a while; the rest queue)
             // id|kind|image|args  (image and args are URI-escaped)
             string[] p = spec.Split('|');
             if (p.Length < 4) return;
             string id = p[0], kind = p[1], image = Fleet.Dec(p[2]), args = Fleet.Dec(p[3]);
-            if (kind != "deploy") { pendingJobResult = id + "|fail|unknown job type"; return; }
-            jobRunning = true;
-            log("Console pushed a deploy of " + image);
-            Thread t = new Thread(delegate()
-            {
-                string result;
-                bool ok = RunDeploy(image, args, out result);
-                if (ok && s.DropDesktopIconOnDeploy) FleetAgent.DropDesktopShortcut(log);
-                pendingJobResult = id + "|" + (ok ? "ok" : "fail") + "|" + result;
-                jobRunning = false;
-            });
+            FleetJob job = FleetJob.FromArgs(id, kind, image, args);
+            active = job;
+            liveState = FleetJobState.Waiting;
+            liveNote = "";
+            log("Console pushed " + Describe(job));
+            Thread t = new Thread(delegate() { try { RunJob(job); } catch (Exception ex) { Finish(job, false, ex.Message); } });
             t.IsBackground = true;
+            // Keep the agent gentle on the PC: the whole job thread (gate waiting + launching) runs below normal
+            // priority so a student's foreground work always comes first.
+            try { t.Priority = ThreadPriority.BelowNormal; } catch (Exception) { }
             t.Start();
         }
 
+        private static string Describe(FleetJob j)
+        {
+            if (j.Kind == FleetJobKind.Deploy) return "a deploy of " + j.Image;
+            string what = j.Title.Length > 0 ? j.Title : (j.Kind == FleetJobKind.Install ? "an install of " + j.Image : "a command: " + j.Image);
+            return what + " (" + j.TimingText() + ")";
+        }
+
+        // Runs one job end to end on its own low-priority thread: wait for a quiet moment if the admin asked for one,
+        // do the work silently in the background, then, if a reboot is wanted, hold it until a quiet moment too.
+        private void RunJob(FleetJob job)
+        {
+            // 1) Wait for the gate (idle / maintenance window). Between checks the thread just sleeps, so it costs
+            //    nothing while it waits - no busy-looping.
+            while (true)
+            {
+                if (!Still()) { active = null; return; }   // enrolment pulled while waiting: drop the job
+                GateResult g = FleetGateLogic.MayStart(job, DateTime.Now, IdleMinutes(), SomeoneUsing());
+                if (g.Start) break;
+                if (liveNote != g.Reason) { liveNote = g.Reason; log(Short(job) + ": " + g.Reason); }
+                liveState = FleetJobState.Waiting;
+                Sleep(GateCheckSeconds);
+            }
+
+            // 2) Run it.
+            liveState = FleetJobState.Running;
+            liveNote = "";
+            log(Short(job) + ": running now");
+            string result;
+            bool ok, rebootNeeded;
+            if (job.Kind == FleetJobKind.Deploy)
+            {
+                ok = RunDeploy(job, out result);
+                rebootNeeded = false;
+                if (ok && s.DropDesktopIconOnDeploy) FleetAgent.DropDesktopShortcut(log);
+            }
+            else
+            {
+                ok = RunInstall(job, out result, out rebootNeeded);
+            }
+
+            if (!ok) { Finish(job, false, result); return; }
+
+            // 3) Reboot, if one is wanted, but never while the PC is in use - hold it for the same quiet moment.
+            bool wantReboot = job.Reboot == FleetReboot.Always || (job.Reboot == FleetReboot.IfNeeded && rebootNeeded);
+            if (!wantReboot)
+            {
+                string note = rebootNeeded && job.Reboot == FleetReboot.Never
+                    ? result + " (a reboot is needed; not done - reboot is set to 'never')"
+                    : result;
+                Finish(job, true, note); return;
+            }
+
+            liveState = FleetJobState.RebootPending;
+            liveNote = "applied; waiting for a quiet moment to reboot";
+            log(Short(job) + ": applied; a reboot is pending and will run at a quiet moment");
+            while (true)
+            {
+                if (!Still()) { Finish(job, true, result + " (applied; reboot still pending)"); return; }
+                if (FleetGateLogic.MayReboot(job, DateTime.Now, IdleMinutes(), SomeoneUsing())) break;
+                Sleep(GateCheckSeconds);
+            }
+            // Report the result BEFORE we pull the trigger, so the console records it even though we are about to go down.
+            pendingJobResult = job.Id + "|ok|" + Trim(result + " - rebooting now (quiet moment)");
+            active = null;
+            log(Short(job) + ": rebooting now");
+            Reboot();
+        }
+
+        private const int GateCheckSeconds = 30;   // how often a waiting job re-checks the gate; relaxed to stay light
+
+        private void Finish(FleetJob job, bool ok, string result)
+        {
+            pendingJobResult = job.Id + "|" + (ok ? "ok" : "fail") + "|" + Trim(result);
+            liveState = ok ? FleetJobState.Done : FleetJobState.Failed;
+            active = null;
+            log(Short(job) + (ok ? ": done - " : ": FAILED - ") + result);
+        }
+
+        private bool Still() { FleetSettings c = FleetAgent.LoadConfig(); return c != null && c.Enabled && !string.IsNullOrEmpty(c.ServerUrl); }
+        private static string Short(FleetJob j) { return j.Title.Length > 0 ? j.Title : (j.Kind + " " + System.IO.Path.GetFileName(j.Image ?? "")); }
+        private static string Trim(string s) { s = s ?? ""; return s.Length > 240 ? s.Substring(s.Length - 240) : s; }
+        private static void Sleep(int seconds) { try { Thread.Sleep(seconds * 1000); } catch (Exception) { } }
+
         // Applies an image to a disk by invoking this same exe's "/deploy" verb (which drives the restore engine).
-        private bool RunDeploy(string image, string args, out string result)
+        private bool RunDeploy(FleetJob job, out string result)
         {
             result = "";
             try
             {
-                Dictionary<string, string> a = ParseArgs(args);
-                string disk = Fleet.Get(a, "disk");
-                string wim = Fleet.Get(a, "wim") == "1" ? " /wim" : "";
-                string legacy = Fleet.Get(a, "legacy") == "1" ? " /legacy" : "";
-                string index = Fleet.Get(a, "index"); if (index.Length > 0) index = " /index:" + index;
+                string wim = job.Wim ? " /wim" : "";
+                string legacy = job.Legacy ? " /legacy" : "";
+                string index = job.Index.Length > 0 ? " /index:" + job.Index : "";
                 string exe = Application.ExecutablePath;
-                string cmd = "/deploy /image:\"" + image + "\" /disk:" + disk + wim + legacy + index;
-                ProcessStartInfo psi = new ProcessStartInfo(exe, cmd)
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
-                using (Process pr = Process.Start(psi))
-                {
-                    string outp = pr.StandardOutput.ReadToEnd();
-                    string err = pr.StandardError.ReadToEnd();
-                    pr.WaitForExit();
-                    string tail = Tail(outp + "\n" + err);
-                    result = tail;
-                    return pr.ExitCode == 0;
-                }
+                string cmd = "/deploy /image:\"" + job.Image + "\" /disk:" + job.Disk + wim + legacy + index;
+                int code = RunProcess(exe, cmd, null, out result);
+                return code == 0;
             }
             catch (Exception ex) { result = ex.Message; return false; }
+        }
+
+        // Runs an installer / command silently in the background: no window, no stolen focus, below-normal priority so
+        // the person at the PC keeps a responsive machine. 3010 means "installed, reboot needed".
+        private bool RunInstall(FleetJob job, out string result, out bool rebootNeeded)
+        {
+            result = "";
+            rebootNeeded = false;
+            try
+            {
+                string exe, args;
+                FleetLaunch.Build(job, Environment.SystemDirectory, out exe, out args);
+                int code = RunProcess(exe, args, Path.GetDirectoryName(job.Image), out result);
+                rebootNeeded = FleetLaunch.IsRebootCode(code);
+                bool ok = FleetLaunch.IsSuccess(job, code);
+                result = (ok ? "installed OK (exit " + code + ")" : "exit code " + code) + (result.Length > 0 ? " - " + result : "");
+                return ok;
+            }
+            catch (Exception ex) { result = ex.Message; return false; }
+        }
+
+        // Launches a process with no window and no focus change, waits for it, returns the exit code and a short tail of
+        // its output. UseShellExecute is false and the window is hidden, so nothing pops up for the logged-in user.
+        private static int RunProcess(string exe, string args, string workDir, out string tail)
+        {
+            tail = "";
+            ProcessStartInfo psi = new ProcessStartInfo(exe, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            if (!string.IsNullOrEmpty(workDir)) try { if (Directory.Exists(workDir)) psi.WorkingDirectory = workDir; } catch (Exception) { }
+            using (Process pr = Process.Start(psi))
+            {
+                // Run the work itself below normal priority too, so an install never makes the student's PC lag.
+                try { pr.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception) { }
+                string outp = pr.StandardOutput.ReadToEnd();
+                string err = pr.StandardError.ReadToEnd();
+                pr.WaitForExit();
+                tail = Tail(outp + "\n" + err);
+                return pr.HasExited ? pr.ExitCode : -1;
+            }
+        }
+
+        private void Reboot()
+        {
+            string ignore;
+            try { RunProcess(Path.Combine(Environment.SystemDirectory, "shutdown.exe"),
+                             "/r /t 60 /c \"DriveCloner: applying updates. This PC will restart in 1 minute.\"", null, out ignore); }
+            catch (Exception) { }
+        }
+
+        // ---- "is the PC free right now?" (cheap, polled only when a gated job is waiting) ----
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+        // Minutes since the last keyboard/mouse input. A single cheap call - no polling loop of its own.
+        internal static double IdleMinutes()
+        {
+            try
+            {
+                LASTINPUTINFO lii = new LASTINPUTINFO();
+                lii.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(LASTINPUTINFO));
+                if (!GetLastInputInfo(ref lii)) return 0;
+                uint idleMs = (uint)Environment.TickCount - lii.dwTime;
+                return idleMs / 60000.0;
+            }
+            catch (Exception) { return 0; }
+        }
+
+        // A plain, honest heuristic for "someone is using the PC now": there is an interactive desktop and input has
+        // been recent. We do not need to know who - only whether a reboot or an exclusive job would interrupt them.
+        internal static bool SomeoneUsing()
+        {
+            try { return Environment.UserInteractive && IdleMinutes() < 2.0; }
+            catch (Exception) { return true; }   // if unsure, assume in use - never the wrong way round
         }
 
         private static string Tail(string s)
@@ -441,17 +600,6 @@ namespace DriveCloner
                 if (lines[i].Trim().Length > 0) { if (sb.Length > 0) sb.Append("  "); sb.Append(lines[i].Trim()); }
             string t = sb.ToString();
             return t.Length > 200 ? t.Substring(t.Length - 200) : t;
-        }
-
-        private static Dictionary<string, string> ParseArgs(string s)
-        {
-            Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string pair in (s ?? "").Split(';'))
-            {
-                int eq = pair.IndexOf('=');
-                if (eq > 0) d[pair.Substring(0, eq).Trim()] = pair.Substring(eq + 1).Trim();
-            }
-            return d;
         }
 
         public void Shutdown()
@@ -513,7 +661,7 @@ namespace DriveCloner
             }
 
             loop.Register();
-            timer.Interval = 8000;
+            timer.Interval = FleetAgent.PollSeconds * 1000;   // relaxed check-in; the agent is idle between ticks
             timer.Tick += delegate { Beat(); };
             timer.Start();
             Beat();

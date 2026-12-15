@@ -99,6 +99,11 @@ namespace DriveCloner
             if (Array.Exists(args, delegate(string a) { return a.Equals("/setpw-selftest", StringComparison.OrdinalIgnoreCase); }))
                 return SetPwSelfTest.RunCli(args);
 
+            // "/fleet-deploy-selftest [log]": the non-disruptive deployment logic (quiet-moment gate, deferred reboot,
+            // job policy round trip, silent switches, launch commands). Pure logic - runs anywhere (CI).
+            if (Array.Exists(args, delegate(string a) { return a.Equals("/fleet-deploy-selftest", StringComparison.OrdinalIgnoreCase); }))
+                return FleetDeploySelfTest.RunCli(args);
+
             // "/setpw-boottest": in the booted rescue USB, run the offline Set/remove-admin flow against an attached
             // disk that carries the DC_SETPW_BOOTTEST.flag marker (CI PE boot test). No flag -> does nothing.
             if (Array.Exists(args, delegate(string a) { return a.Equals("/setpw-boottest", StringComparison.OrdinalIgnoreCase); }))

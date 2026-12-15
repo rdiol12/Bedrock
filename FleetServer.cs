@@ -13,17 +13,7 @@ namespace DriveCloner
     // (and on disk, so the list survives a restart), hands each agent at most one job at a time, and tells an agent when
     // its screen is wanted. Everything here is plain text over HTTP on the local network; the enrolment token is the only
     // secret. The matching UI is FleetServerForm.
-    internal sealed class FleetJob
-    {
-        public string Id = Guid.NewGuid().ToString("N").Substring(0, 8);
-        public string Kind = "deploy";          // "deploy" (apply an image) today
-        public string Image = "";               // UNC path or local path the agent can reach
-        public string Args = "";                // e.g. "disk=0;wim=1;legacy=0;index=1"
-        public string State = "queued";          // queued -> running -> done / failed
-        public string Result = "";
-        public DateTime Created = DateTime.UtcNow;
-        public bool Dispatched;
-    }
+    // FleetJob, FleetJobKind, FleetJobState and the timing policy live in FleetJobs.cs (shared with the agent).
 
     internal sealed class FleetPc
     {
@@ -35,18 +25,33 @@ namespace DriveCloner
         public DateTime FirstSeen = DateTime.UtcNow;
         public DateTime Seen = DateTime.UtcNow;
         public bool ViewWanted;
-        public readonly Queue<FleetJob> Jobs = new Queue<FleetJob>();
-        public FleetJob Running;
+        // Every job this PC has been given, oldest first: queued, the one running now, and the finished ones (kept as a
+        // short history so the console can show pending / applied / failed with their times).
+        public readonly List<FleetJob> Jobs = new List<FleetJob>();
+        public FleetJob Running;             // the job the agent currently holds (waiting or running); null when none
         public string LastJobResult = "";
 
-        public bool Online { get { return (DateTime.UtcNow - Seen).TotalSeconds < 35; } }
+        public bool Online { get { return (DateTime.UtcNow - Seen).TotalSeconds < PcTimeoutSeconds; } }
+
+        // The agent polls every ~30 s, so give it a generous grace before we call it offline.
+        public const int PcTimeoutSeconds = 80;
+
+        public int Pending { get { return Jobs.FindAll(delegate(FleetJob j) { return j.State == FleetJobState.Queued; }).Count; } }
+
         public string Status
         {
             get
             {
                 if (!Online) return "Offline";
                 string s = Pe ? "Online (rescue USB)" : "Online";
-                if (Running != null) s += " - deploying";
+                if (Running != null)
+                {
+                    if (Running.State == FleetJobState.Running) s += " - running a job";
+                    else if (Running.State == FleetJobState.RebootPending) s += " - reboot pending";
+                    else if (Running.State == FleetJobState.Waiting) s += " - job waiting (" + Running.TimingText() + ")";
+                    else s += " - job queued";
+                }
+                else if (Pending > 0) s += " - " + Pending + " pending";
                 else if (ViewWanted) s += " - screen open";
                 return s;
             }
@@ -201,17 +206,34 @@ namespace DriveCloner
                 p.Ip = ClientIp(f, ctx);
                 p.Seen = DateTime.UtcNow;
 
-                // Job result coming back from the agent.
+                // Live state the agent reports every poll while it holds a job: "id|state|note".
+                string st = Fleet.Get(f, "jobst");
+                if (st.Length > 0 && p.Running != null)
+                {
+                    string[] sp = st.Split(new char[] { '|' }, 3);
+                    if (sp.Length >= 2 && sp[0] == p.Running.Id)
+                    {
+                        string newState = sp[1];
+                        p.Running.WaitReason = sp.Length >= 3 ? sp[2] : "";
+                        if (newState == FleetJobState.Running && p.Running.Started == null) p.Running.Started = DateTime.UtcNow;
+                        if (p.Running.State != newState) Say(p.Name + ": " + JobLabel(p.Running) + " - " + StateText(newState) +
+                                                             (p.Running.WaitReason.Length > 0 ? " (" + p.Running.WaitReason + ")" : ""));
+                        p.Running.State = newState;
+                    }
+                }
+
+                // A finished job coming back from the agent: "id|ok/fail|result".
                 string done = Fleet.Get(f, "jobdone");
                 if (done.Length > 0 && p.Running != null)
                 {
                     string[] parts = done.Split(new char[] { '|' }, 3);
                     if (parts.Length >= 1 && parts[0] == p.Running.Id)
                     {
-                        p.Running.State = parts.Length >= 2 && parts[1] == "ok" ? "done" : "failed";
+                        p.Running.State = parts.Length >= 2 && parts[1] == "ok" ? FleetJobState.Done : FleetJobState.Failed;
                         p.Running.Result = parts.Length >= 3 ? parts[2] : "";
-                        p.LastJobResult = (p.Running.State == "done" ? "Deployed OK" : "Deploy failed") +
-                                          (p.Running.Result.Length > 0 ? ": " + p.Running.Result : "");
+                        p.Running.Finished = DateTime.UtcNow;
+                        p.LastJobResult = (p.Running.State == FleetJobState.Done ? "OK" : "Failed") + ": " +
+                                          JobLabel(p.Running) + (p.Running.Result.Length > 0 ? " - " + p.Running.Result : "");
                         Say(p.Name + ": " + p.LastJobResult);
                         p.Running = null;
                     }
@@ -219,16 +241,30 @@ namespace DriveCloner
 
                 reply.Append("VIEW=").Append(p.ViewWanted ? "1" : "0").Append("\n");
 
-                // Hand out one job at a time; mark it running once sent.
-                if (p.Running == null && p.Jobs.Count > 0)
+                // Hand out one job at a time. A gated job can sit "waiting" on the agent for a long time, so the console
+                // keeps it as Running until the agent reports it done.
+                if (p.Running == null)
                 {
-                    FleetJob j = p.Jobs.Dequeue();
-                    j.State = "running";
-                    j.Dispatched = true;
-                    p.Running = j;
-                    reply.Append("JOB=").Append(j.Id).Append('|').Append(j.Kind).Append('|')
-                         .Append(Fleet.Enc(j.Image)).Append('|').Append(Fleet.Enc(j.Args)).Append("\n");
-                    Say(p.Name + ": pushing " + j.Kind + " of " + j.Image);
+                    FleetJob j = p.Jobs.Find(delegate(FleetJob x) { return x.State == FleetJobState.Queued; });
+                    if (j != null)
+                    {
+                        j.State = FleetJobState.Waiting;
+                        j.Dispatched = true;
+                        p.Running = j;
+                        Say(p.Name + ": pushing " + JobLabel(j) + " (" + j.TimingText() + ")");
+                    }
+                }
+
+                // Send (or re-send) the current job. Re-sending covers an agent that restarted and no longer has it:
+                // it reports "working=<id>" for the job it holds, so if that is not ours we hand it out again.
+                if (p.Running != null)
+                {
+                    string working = Fleet.Get(f, "working");
+                    bool agentHasIt = working == p.Running.Id;
+                    bool justFinished = done.Length > 0;   // do not immediately re-send a job we just completed
+                    if (!agentHasIt && !justFinished)
+                        reply.Append("JOB=").Append(p.Running.Id).Append('|').Append(p.Running.Kind).Append('|')
+                             .Append(Fleet.Enc(p.Running.Image)).Append('|').Append(Fleet.Enc(p.Running.ToArgs())).Append("\n");
                 }
             }
             Raise();
@@ -249,13 +285,53 @@ namespace DriveCloner
         // ---- operator actions (called from the console UI) ----
         public void QueueDeploy(string pcId, string image, string args)
         {
+            FleetJob j = new FleetJob { Kind = FleetJobKind.Deploy, Image = image };
+            Dictionary<string, string> a = FleetJob.ParseArgs(args);
+            j.Disk = a.ContainsKey("disk") ? a["disk"] : "0";
+            j.Wim = a.ContainsKey("wim") && a["wim"] == "1";
+            j.Legacy = a.ContainsKey("legacy") && a["legacy"] == "1";
+            j.Index = a.ContainsKey("index") ? a["index"] : "1";
+            QueueJob(pcId, j);
+        }
+
+        // Queues any job (deploy / install / command, with its timing and reboot policy) to a PC.
+        public void QueueJob(string pcId, FleetJob j)
+        {
+            if (j == null) return;
             lock (gate)
             {
                 FleetPc p;
                 if (!pcs.TryGetValue(pcId, out p)) return;
-                p.Jobs.Enqueue(new FleetJob { Kind = "deploy", Image = image, Args = args });
+                j.State = FleetJobState.Queued;
+                p.Jobs.Add(j);
+                if (p.Jobs.Count > 60) p.Jobs.RemoveRange(0, p.Jobs.Count - 60);   // keep the history bounded
             }
             Raise();
+        }
+
+        // A short human label for a job, for the log and the list.
+        internal static string JobLabel(FleetJob j)
+        {
+            if (j.Title.Length > 0) return j.Title;
+            string file = "";
+            try { file = System.IO.Path.GetFileName(j.Image ?? ""); } catch (Exception) { }
+            if (j.Kind == FleetJobKind.Deploy) return "deploy " + file;
+            if (j.Kind == FleetJobKind.Install) return "install " + file;
+            return "run " + file;
+        }
+
+        internal static string StateText(string state)
+        {
+            switch (state)
+            {
+                case FleetJobState.Queued: return "queued";
+                case FleetJobState.Waiting: return "waiting";
+                case FleetJobState.Running: return "running";
+                case FleetJobState.RebootPending: return "reboot pending";
+                case FleetJobState.Done: return "done";
+                case FleetJobState.Failed: return "failed";
+                default: return state;
+            }
         }
 
         public void SetView(string pcId, bool on)
@@ -269,6 +345,36 @@ namespace DriveCloner
             lock (gate) pcs.Remove(pcId);
             SaveRoster();
             Raise();
+        }
+
+        // A snapshot of a PC's jobs, newest first, for the Jobs window.
+        public List<FleetJob> JobsOf(string pcId)
+        {
+            lock (gate)
+            {
+                FleetPc p;
+                if (!pcs.TryGetValue(pcId, out p)) return new List<FleetJob>();
+                List<FleetJob> l = new List<FleetJob>(p.Jobs);
+                l.Reverse();
+                return l;
+            }
+        }
+
+        // Cancels a job that has not started yet (still queued). A running or finished job is left alone.
+        public bool CancelJob(string pcId, string jobId)
+        {
+            bool ok = false;
+            lock (gate)
+            {
+                FleetPc p;
+                if (pcs.TryGetValue(pcId, out p))
+                {
+                    FleetJob j = p.Jobs.Find(delegate(FleetJob x) { return x.Id == jobId && x.State == FleetJobState.Queued; });
+                    if (j != null) { p.Jobs.Remove(j); ok = true; }
+                }
+            }
+            if (ok) Raise();
+            return ok;
         }
 
         private void Raise() { Action h = Changed; if (h != null) try { h(); } catch (Exception) { } }

@@ -534,7 +534,8 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
   asked once for the console's address and enrolment token (the console window shows both). Nothing is enrolled
   silently.
 - **The console.** *All tools → Managed PCs (console)* (or `DriveCloner.exe /fleet-server`) opens the master
-  window: every enrolled PC with live status, **View screen**, **Deploy image…**, **Copy WIM…** and remove.
+  window: every enrolled PC with live status, **View screen**, **Install software…**, **Deploy image…**,
+  **Copy WIM…**, **Jobs…** and remove.
 - **The agent is visible on purpose.** It keeps a tray icon **and** shows in Task Manager as a normal
   `DriveCloner.exe` process — it is **not** hidden. A red **"This PC's screen is being viewed remotely"** banner
   appears on the PC whenever its screen is open from the console, and it cannot be turned off from the console.
@@ -545,6 +546,22 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
 - **Deploy / copy-WIM.** The console queues a job; the agent applies the image to the chosen disk on that PC
   (`/deploy /image:<path> /disk:<n> [/wim] [/legacy] [/index:<n>]`) and reports the result. After each deploy it
   can drop a DriveCloner shortcut on the PC's desktop.
+- **Non-disruptive software deployment.** **Install software…** pushes an installer or script to a PC and the agent
+  runs it **silently in the background** — no window, no stolen focus, below-normal priority — so whoever is studying
+  on the PC is not interrupted. For each job you choose *when it may start*:
+  - **Run now, quietly** (the install is silent, so it never pops up for the user);
+  - **Only once the PC has had no keyboard/mouse for N minutes** (idle gating); or
+  - **During a maintenance window** (e.g. 02:00–05:00) **and only when the PC is not in use**.
+
+  If a job needs a **reboot**, the reboot is **never done while the PC is in use** — it is held until the same quiet
+  moment (idle or the window). Silent switches are filled in automatically by type (`.msi` → `msiexec /qn /norestart`,
+  `.msu` → `wusa /quiet /norestart`, `.cab` → DISM, `.ps1`/`.cmd` run hidden; for an `.exe` you type the vendor's quiet
+  switch). Exit code **3010** is understood as "installed, reboot needed".
+- **Jobs…** shows a PC's **pending / waiting / running / applied / failed** jobs with the time each was queued,
+  started and finished, and lets you cancel one that has not started yet.
+- **Light on the PC.** The agent sits idle between relaxed ~30-second check-ins and uses CPU/network only while it is
+  actually running or reporting a job; a gated job waits by sleeping, never by busy-looping, and runs below normal
+  priority so the student's foreground work always comes first.
 - **Rescue USB.** When a PC with a fleet config boots the rescue USB, the app re-registers to the console so you
   still see it (and its screen) while it is in WinPE.
 - **Completely remove.** The tick (or *All tools → This PC: managed fleet*, or the tray menu, or
@@ -604,6 +621,9 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 | `Undelete.cs`, `UndeleteForm.cs` | Recover deleted files: NTFS / FAT / exFAT readers, Recycle Bin, the window. |
 | `UndeleteSelfTest.cs` | `/undelete-selftest`, the check CI runs on NTFS, FAT32 and exFAT drives. |
 | `Fleet.cs` | Managed-PC fleet: settings, PC identity, the agent↔console text protocol, TightVNC password helper. |
-| `FleetServer.cs`, `FleetServerForm.cs` | The master console: HTTP roster/job server and its window (view screen, deploy, copy-WIM, remove). |
-| `FleetAgent.cs`, `FleetBanner.cs` | The visible agent (tray, register, poll, on-demand VNC, install/uninstall) and the "being viewed" banner. |
+| `FleetJobs.cs` | Shared job model: deploy/install/command, the timing policy, the pure quiet-moment gate, silent-switch and launch-command helpers. |
+| `FleetServer.cs`, `FleetServerForm.cs` | The master console: HTTP roster/job server and its window (view screen, install software, deploy, copy-WIM, jobs, remove). |
+| `FleetConsoleDeploy.cs` | Console UI for non-disruptive deployment: the "Install software" dialog and the per-PC Jobs window. |
+| `FleetAgent.cs`, `FleetBanner.cs` | The visible, lightweight agent (tray, register, poll, on-demand VNC, silent gated installs, deferred reboot, install/uninstall) and the "being viewed" banner. |
 | `FleetCli.cs`, `MainFormFleet.cs` | `/fleet-agent`, `/fleet-server`, `/fleet-remove`, `/deploy`; the Backup-page enrol tick and headless deploy. |
+| `FleetDeploySelfTest.cs` | `/fleet-deploy-selftest`: checks the quiet-moment gate, deferred reboot, job round trip, silent switches and launch commands (CI). |
