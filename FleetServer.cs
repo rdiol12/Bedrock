@@ -317,7 +317,8 @@ namespace Bedrock
         {
             if (j.Title.Length > 0) return j.Title;
             string file = "";
-            try { file = System.IO.Path.GetFileName(j.Image ?? ""); } catch (Exception) { }
+            string img = j.Image ?? "";
+            file = img.Substring(img.LastIndexOfAny(new char[] { '\\', '/' }) + 1);   // a UNC path's file name on any OS
             if (j.Kind == FleetJobKind.Deploy) return "deploy " + file;
             if (j.Kind == FleetJobKind.Install) return "install " + file;
             if (j.Kind == FleetJobKind.PeBoot) return "boot to rescue PE";
