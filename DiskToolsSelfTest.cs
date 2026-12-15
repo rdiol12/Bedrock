@@ -1,4 +1,4 @@
-// "DriveCloner.exe /disktools-selftest <work folder> <log file> [partitions] [boot] [bitlocker] [mbr2gpt]": runs the tools that
+// "DriveCloner.exe /disktools-selftest <work folder> <log file> [partitions] [boot] [bitlocker] [mbr2gpt] [capture]": runs the tools that
 // write to disks - the partition manager, "Repair Windows startup" and BitLocker unlock - against real virtual disks
 // (VHD files attached with diskpart) on the CI runner, through the same code the windows use. Every partition gets
 // files of random bytes first; after each change the MD5 of every file is compared with the one before, so a change
@@ -32,7 +32,7 @@ namespace DriveCloner
             string logFile = i + 2 < args.Length ? args[i + 2] : null;
             List<string> parts = new List<string>();
             for (int k = i + 3; k < args.Length; k++) parts.Add(args[k].ToLowerInvariant());
-            if (parts.Count == 0) parts.AddRange(new string[] { "partitions", "boot", "bitlocker", "mbr2gpt" });
+            if (parts.Count == 0) parts.AddRange(new string[] { "partitions", "boot", "bitlocker", "mbr2gpt", "capture" });
 
             log = delegate(string s)
             {
@@ -43,7 +43,7 @@ namespace DriveCloner
             failed = 0; passed = 0;
             try
             {
-                if (string.IsNullOrEmpty(dir)) throw new ArgumentException("Usage: /disktools-selftest <work folder> <log> [partitions] [boot] [bitlocker] [mbr2gpt]");
+                if (string.IsNullOrEmpty(dir)) throw new ArgumentException("Usage: /disktools-selftest <work folder> <log> [partitions] [boot] [bitlocker] [mbr2gpt] [capture]");
                 Directory.CreateDirectory(dir);
                 foreach (string p in parts)
                 {
@@ -53,6 +53,7 @@ namespace DriveCloner
                         else if (p == "boot") Boot(dir);
                         else if (p == "bitlocker") BitLockerTest(dir);
                         else if (p == "mbr2gpt") Mbr2Gpt(dir);
+                        else if (p == "capture") CaptureTest(dir);
                         else That(false, "unknown part " + p);
                     }
                     catch (Exception ex) { That(false, p + " stopped with " + ex); }
@@ -990,6 +991,76 @@ namespace DriveCloner
             if (rb != null && rb.Letter != '\0') Same(sb, Snap(rb.Letter), "  MUSIC (" + rb.Letter + ":)");
             That(Directory.GetDirectories(backup).Length == 2, "  the backup copies are kept in " + backup + " until the user deletes them");
             DetachAll();
+        }
+
+        // =============================================== Capture this PC ===============================================
+        // The real DISM, with the same settings the "Capture this PC" page passes (name, description with brackets, the
+        // edition, fast/max, the exclusion list), saved into a Hebrew-named folder on an exFAT drive (like a Ventoy USB).
+        // Field report: "DISM stopped with code 87" - DISM refused the /Flags switch the page used to add.
+        private static void CaptureTest(string dir)
+        {
+            Head("Capture this PC (DISM capture + append into an exFAT drive, non-English folder)");
+            string vs = Path.Combine(dir, "cap-src.vhd"), vt = Path.Combine(dir, "cap-usb.vhd");
+            int ns = NewVhd(vs, 2048, "GPT"), nt = NewVhd(vt, 4096, "MBR");
+            char src = NextLetter();
+            Mine(ns, vs);
+            Dp("select disk " + ns + "\r\ncreate partition primary size=900\r\nformat fs=ntfs quick label=Windows\r\nassign letter=" + src + "\r\n", true);
+            char usb = NextLetter();
+            Mine(nt, vt);
+            Dp("select disk " + nt + "\r\ncreate partition primary\r\nformat fs=exfat quick label=Ventoy\r\nassign letter=" + usb + "\r\n", true);
+            Fill(src, 71, 12);
+            if (!Ready(usb)) throw new IOException(usb + ": did not come up.");
+            string hebrew = "\u05E8\u05D7\u05DC";   // the folder name in the field report
+            File.WriteAllText(src + @":\data71\" + hebrew + " notes.txt", "non-English file name");
+            SortedDictionary<string, string> before = Snap(src);
+            string folder = usb + @":\" + hebrew;
+            Directory.CreateDirectory(folder);
+            string wim = Path.Combine(folder, "This PC.wim");
+            string root = src + @":\";
+            string desc = "Captured from RACHELG (build 19045) on 2026-12-15 by DriveCloner";
+
+            // Evidence for the field report: the switch the old code added. Logged, not a check (it is DISM's behaviour).
+            string probe = Path.Combine(dir, "flags-probe.wim");
+            try { if (File.Exists(probe)) File.Delete(probe); } catch (Exception) { }
+            StringBuilder po = new StringBuilder();
+            int prc = Proc.Run(Path.Combine(Environment.SystemDirectory, "dism.exe"), "/English /Capture-Image /ImageFile:\"" + probe +
+                               "\" /CaptureDir:\"" + src + ":\\data71\\sub folder\" /Name:\"probe\" /Flags:Professional /Compress:fast", null, null, po);
+            log("      old command (with /Flags:Professional) -> DISM code " + prc + ": " + Proc.Tail(po, 3).Replace("\r\n", " | "));
+
+            Job j = new Job();
+            try
+            {
+                Wim.CaptureNamed(j, root, wim, "Windows 10 Pro", desc, "Professional", false, false);
+                That(File.Exists(wim) && new FileInfo(wim).Length > 0, "captured into " + wim + " (" + new FileInfo(wim).Length / 1024 + " KB)");
+            }
+            catch (Exception ex) { That(false, "capture: " + ex.Message.Replace("\r\n", " | ")); }
+            finally { foreach (string h in j.History()) log("        | " + h); }
+
+            j = new Job();
+            try
+            {
+                Wim.CaptureNamed(j, root, wim, "Windows 10 Pro (2)", desc, "Professional", true, true);
+                That(true, "added as a second image");
+            }
+            catch (Exception ex) { That(false, "append: " + ex.Message.Replace("\r\n", " | ")); }
+            finally { foreach (string h in j.History()) log("        | " + h); }
+
+            StringBuilder info = new StringBuilder();
+            int irc = Proc.Run(Path.Combine(Environment.SystemDirectory, "dism.exe"), "/English /Get-WimInfo /WimFile:\"" + wim + "\"", null, null, info);
+            string all = info.ToString();
+            That(irc == 0 && all.Contains("Index : 2") && all.Contains("Name : Windows 10 Pro (2)") && all.Contains("Description : " + desc),
+                 "the .wim holds both images with their names and description");
+
+            // Unpack image 1 onto a fresh partition and compare every file.
+            char back = NextLetter();
+            Mine(ns, vs);
+            Dp("select disk " + ns + "\r\ncreate partition primary\r\nformat fs=ntfs quick label=Back\r\nassign letter=" + back + "\r\n", true);
+            if (!Ready(back)) throw new IOException(back + ": did not come up.");
+            StringBuilder ao = new StringBuilder();
+            int arc = Proc.Run(Path.Combine(Environment.SystemDirectory, "dism.exe"), "/English /Apply-Image /ImageFile:\"" + wim +
+                               "\" /Index:1 /ApplyDir:" + back + @":\", null, null, ao);
+            That(arc == 0, "image 1 unpacks (DISM code " + arc + ")" + (arc != 0 ? ": " + Proc.Tail(ao, 3) : ""));
+            Same(before, Snap(back), "  unpacked image vs. the captured drive:");
         }
     }
 }

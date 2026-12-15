@@ -211,7 +211,15 @@ namespace DriveCloner
                 }
             }, output);
             if (code != 0)
-                throw new IOException("Windows' imaging tool (DISM) stopped with code " + code + ".");
+            {
+                // Say WHY: DISM prints "Error: 87" and a line of explanation; keep its last lines in the log and report.
+                string why = "";
+                try { why = Proc.Tail(output, 4); } catch (Exception) { }
+                if (why.Length > 0) job.Log("DISM said: " + why.Replace("\r\n", " | "));
+                throw new IOException("Windows' imaging tool (DISM) stopped with code " + code + "." +
+                                      (code == 87 ? " (DISM did not accept one of the settings it was given.)" : "") +
+                                      (why.Length > 0 ? "\r\n\r\n" + why : ""));
+            }
             job.SetDone(1000);
         }
 
@@ -298,9 +306,10 @@ namespace DriveCloner
             if (writeSidecar) ImageHash.HashAndWriteSidecar(job, wimPath);
         }
 
-        // "Capture this PC": a named image with a description and its edition flag (EditionID, e.g. "Professional"), the
-        // way Microsoft's own install.wim images are tagged. append adds it as a new image to an existing .wim (DISM's
-        // /Append-Image takes no /Flags; the edition is still in the image's own XML).
+        // "Capture this PC": a named image with a description. append adds it as a new image to an existing .wim.
+        // No /Flags: DISM has no such option (only imagex/wimlib do) and stops with error 87 "the parameter is incorrect"
+        // on any switch it does not know. DISM still writes the edition (EDITIONID) into the image's own XML by itself.
+        // 'flags' is kept for callers and ignored.
         public static void CaptureNamed(Job job, string root, string wimPath, string name, string description, string flags,
                                         bool smallest, bool append)
         {
@@ -312,12 +321,9 @@ namespace DriveCloner
                 RunDism(job, "/Append-Image /ImageFile:\"" + wimPath + "\" /CaptureDir:" + root + " /Name:\"" + safeName + "\"" +
                              " /CheckIntegrity" + extra, "Adding this PC's Windows to the WIM as a new image");
             else
-            {
-                string fl = Regex.Replace(flags ?? "", "[^A-Za-z0-9]", "");
                 RunDism(job, "/Capture-Image /ImageFile:\"" + wimPath + "\" /CaptureDir:" + root + " /Name:\"" + safeName + "\"" +
-                             (fl.Length > 0 ? " /Flags:" + fl : "") + " /Compress:" + (smallest ? "max" : "fast") + " /CheckIntegrity" + extra,
+                             " /Compress:" + (smallest ? "max" : "fast") + " /CheckIntegrity" + extra,
                              "Capturing this PC's Windows into the WIM");
-            }
         }
 
         // Exclusion list for captures (temp files, update caches, crash dumps, page/hibernation files...): smaller and
