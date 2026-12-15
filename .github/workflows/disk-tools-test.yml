@@ -62,3 +62,11 @@ jobs:
           $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-mbr2gpt.log', 'mbr2gpt' -Wait -PassThru
           Get-Content D:\dt-mbr2gpt.log
           if ($p.ExitCode -ne 0) { throw "Convert to UEFI test failed." }
+
+      - name: Capture this PC (DISM capture + append onto an exFAT drive with a non-English folder, then unpack and compare)
+        if: always()
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\DriveCloner.exe -ArgumentList '/disktools-selftest', 'D:\dt', 'D:\dt-capture.log', 'capture' -Wait -PassThru
+          Get-Content D:\dt-capture.log -Encoding UTF8
+          if ($p.ExitCode -ne 0) { throw "Capture this PC test failed." }
