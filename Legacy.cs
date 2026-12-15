@@ -3,14 +3,14 @@
 //
 //  - settings move once, at the first start of Bedrock.exe: HKCU\Software\DriveCloner -> HKCU\Software\Bedrock,
 //    %LOCALAPPDATA%\DriveCloner -> %LOCALAPPDATA%\Bedrock, %ProgramData%\DriveCloner -> %ProgramData%\Bedrock;
-//  - scheduled backups are re-registered as \Bedrock\Backup - <id> (running %ProgramData%\Bedrock\Bedrock.exe) and the
-//    old \DriveCloner\... tasks are deleted, so they keep running on the same days;
+//  - the scheduled-backup tasks the old "Scheduled backups" page left (under either name) are deleted, since that page
+//    is gone (see RemoveScheduledBackups);
 //  - files and folders the old name left on drives (Bedrock-tools, the registry / SID / boot backups, the rescue ISO
 //    name on the boot USB, saved shares, the boot-menu entry, resume files, backup checks, vault snapshots) are still
 //    found: the readers try Names(...) - the new name first, then the old one.
 //
-// The DPAPI "entropy" strings of saved passwords (Network.cs, Schedule.cs) deliberately keep the old name: changing
-// them would make every saved password unreadable.
+// The DPAPI "entropy" string of saved share passwords (Network.cs) deliberately keeps the old name: changing
+// it would make every saved password unreadable.
 
 using System;
 using System.Collections.Generic;
@@ -79,28 +79,51 @@ namespace Bedrock
             catch (Exception) { }
         }
 
-        // %ProgramData% and the scheduled tasks: needs admin, and only in a real Windows (not the rescue USB).
+        // %ProgramData%: needs admin, and only in a real Windows (not the rescue USB).
         public static void MigrateMachine()
         {
             try
             {
                 if (WinPeBuilder.IsWinPe()) return;
                 string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-                string oldHome = Path.Combine(data, OldName);
-                if (!Directory.Exists(oldHome) || Directory.Exists(BackupPlans.Home)) return;
-                // Fails while an old scheduled backup is running (its exe is in there): then it is tried at the next start.
-                Directory.Move(oldHome, BackupPlans.Home);
-                try { File.Delete(Path.Combine(BackupPlans.Home, OldName + ".exe")); } catch (Exception) { }
-                if (!TaskSched.Available) return;
-                foreach (BackupPlan p in BackupPlans.LoadAll())
-                {
-                    if (p.Foreign || p.Id.Length == 0) continue;
-                    string oldTask = "\\" + OldName + "\\Backup - " + p.Id;
-                    if (!TaskSched.ExistsByName(oldTask)) continue;
-                    try { TaskSched.Register(p); TaskSched.DeleteByName(oldTask); } catch (Exception) { }
-                }
+                RemoveScheduledBackups(data);
+                MoveFolder(Path.Combine(data, OldName), Path.Combine(data, NewName));
             }
             catch (Exception) { }
+        }
+
+        // Bedrock (and DriveCloner before it) had a "Scheduled backups" page until December 2026. It saved each schedule
+        // as %ProgramData%\<name>\Schedules\<id>.plan and registered the Windows task \<name>\Backup - <id>, which ran
+        // a private copy of the exe in %ProgramData%\<name>. The page is gone, so those tasks would keep running an old
+        // copy forever with nothing left to change or stop them: delete the tasks, the plans and the copy.
+        // (Backups they already made are not touched.)
+        private static void RemoveScheduledBackups(string data)
+        {
+            string schtasks = Path.Combine(Environment.SystemDirectory, "schtasks.exe");
+            foreach (string name in new string[] { NewName, OldName })
+            {
+                string home = Path.Combine(data, name), plans = Path.Combine(home, "Schedules");
+                if (!Directory.Exists(plans)) continue;
+                bool allGone = true;
+                foreach (string plan in Directory.GetFiles(plans, "*.plan"))
+                {
+                    string id = Path.GetFileNameWithoutExtension(plan);
+                    foreach (string folder in new string[] { NewName, OldName })
+                    {
+                        string task = "\\" + folder + "\\Backup - " + id;
+                        try
+                        {
+                            if (!File.Exists(schtasks) || Proc.Run(schtasks, "/Query /TN \"" + task + "\"", null, null, new StringBuilder()) != 0) continue;
+                            if (Proc.Run(schtasks, "/Delete /TN \"" + task + "\" /F", null, null, new StringBuilder()) != 0) allGone = false;
+                        }
+                        catch (Exception) { allGone = false; }
+                    }
+                }
+                if (!allGone) continue;   // try again at the next start rather than leave a task without its plan
+                try { Directory.Delete(plans, true); } catch (Exception) { }
+                foreach (string exe in new string[] { NewName + ".exe", OldName + ".exe" })
+                    try { File.Delete(Path.Combine(home, exe)); } catch (Exception) { }   // in use while a backup runs: next start
+            }
         }
 
         private static void MoveFolder(string from, string to)

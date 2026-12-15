@@ -74,9 +74,9 @@ WALKS = {
         ("09-task-backup", "Back up a drive: pick the drive, what to save, and where (3 steps)", [233, 185]),
         ("33-task-backup-log", "Every step is written to the log: open it any time", [743, 720]),
         ("10-task-capture", "Capture this PC: the installed Windows to one .wim file", [236, 225]),
-        ("11-task-restore", "Restore a backup: choose the backup and the drive to put it on", [238, 305]),
+        ("11-task-restore", "Restore a backup: choose the backup and the drive to put it on", [238, 265]),
         ("39-pccheck", "Before a restore: \"will it run on this PC?\" (firmware, TPM, CPU, size, drivers)", "type:run on this"),
-        ("12-task-copy", "Copy drive to drive: sector by sector, straight across", [243, 345]),
+        ("12-task-copy", "Copy drive to drive: sector by sector, straight across", [243, 305]),
     ],
     "home-drive-menu": [
         ("home-partition-menu", "Click a partition: browse files, format, letter, resize, delete...", None),
