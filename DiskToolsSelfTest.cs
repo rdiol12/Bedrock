@@ -1024,7 +1024,7 @@ namespace DriveCloner
             try { if (File.Exists(probe)) File.Delete(probe); } catch (Exception) { }
             StringBuilder po = new StringBuilder();
             int prc = Proc.Run(Path.Combine(Environment.SystemDirectory, "dism.exe"), "/English /Capture-Image /ImageFile:\"" + probe +
-                               "\" /CaptureDir:" + src + @":\data71\sub folder /Name:\"probe\" /Flags:Professional /Compress:fast", null, null, po);
+                               "\" /CaptureDir:\"" + src + ":\\data71\\sub folder\" /Name:\"probe\" /Flags:Professional /Compress:fast", null, null, po);
             log("      old command (with /Flags:Professional) -> DISM code " + prc + ": " + Proc.Tail(po, 3).Replace("\r\n", " | "));
 
             Job j = new Job();
