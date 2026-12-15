@@ -9,15 +9,15 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
-    // Where the free third-party tools that DriveCloner downloads on demand live (ClamAV, DiskSpd, 7-Zip's benchmark,
+    // Where the free third-party tools that Bedrock downloads on demand live (ClamAV, DiskSpd, 7-Zip's benchmark,
     // iPXE...). They are too big, or change too often, to bake into the rescue image, so they sit in a folder next to
-    // DriveCloner.exe ("tools") or in a "DriveCloner-tools" folder at the root of any drive - normally the USB stick, so
+    // Bedrock.exe ("tools") or in a "Bedrock-tools" folder at the root of any drive - normally the USB stick, so
     // the rescue environment finds what was downloaded on a normal PC, and a rescue PC with internet can add to it.
     internal static class ToolStore
     {
-        public const string DriveFolder = "DriveCloner-tools";
+        public const string DriveFolder = "Bedrock-tools";
 
         public static string AppTools
         {
@@ -29,7 +29,8 @@ namespace DriveCloner
         {
             List<string> r = new List<string>();
             r.Add(AppTools);
-            foreach (DriveInfo d in Drives()) r.Add(Path.Combine(d.Name, DriveFolder));
+            foreach (DriveInfo d in Drives())
+                foreach (string n in Legacy.Names(DriveFolder)) r.Add(Path.Combine(d.Name, n));   // also DriveCloner-tools (the old name)
             return r;
         }
 
@@ -55,7 +56,7 @@ namespace DriveCloner
             List<string> have = new List<string>(), usb = new List<string>(), other = new List<string>();
             foreach (DriveInfo d in Drives())
             {
-                string p = Path.Combine(d.Name, DriveFolder);
+                string p = Legacy.Existing(d.Name, DriveFolder);
                 bool exists = false;
                 try { exists = Directory.Exists(p); } catch (Exception) { }
                 if (exists) have.Add(p);
@@ -90,7 +91,7 @@ namespace DriveCloner
 
         public static string Describe(string root)
         {
-            if (root.Equals(AppTools, StringComparison.OrdinalIgnoreCase)) return "Next to DriveCloner.exe (" + root + ")";
+            if (root.Equals(AppTools, StringComparison.OrdinalIgnoreCase)) return "Next to Bedrock.exe (" + root + ")";
             try
             {
                 DriveInfo d = new DriveInfo(Path.GetPathRoot(root));
@@ -108,7 +109,7 @@ namespace DriveCloner
             Directory.CreateDirectory(Path.GetDirectoryName(dest));
             string part = dest + ".part";
             HttpWebRequest rq = (HttpWebRequest)WebRequest.Create(url);
-            rq.UserAgent = "DriveCloner";
+            rq.UserAgent = "Bedrock";
             rq.Timeout = 30000; rq.ReadWriteTimeout = 60000;
             using (HttpWebResponse rs = (HttpWebResponse)rq.GetResponse())
             using (Stream src = rs.GetResponseStream())

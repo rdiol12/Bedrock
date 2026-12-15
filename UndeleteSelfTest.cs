@@ -1,4 +1,4 @@
-// "DriveCloner.exe /undelete-selftest <drive> <expected file> <log file>": "Recover deleted files" against a real
+// "Bedrock.exe /undelete-selftest <drive> <expected file> <log file>": "Recover deleted files" against a real
 // Windows volume. CI makes small NTFS, FAT32 and exFAT drives, copies files on, deletes them (and sends one to the
 // Recycle Bin), and lists each deleted file as "<path>|<md5>" in the expected file. This scans the drive raw,
 // finds every expected file and checks that what it recovers has the same MD5. Exit code 0 = everything passed.
@@ -8,7 +8,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class UndeleteSelfTest
     {

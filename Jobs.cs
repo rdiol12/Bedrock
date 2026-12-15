@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class Job
     {
@@ -94,7 +94,7 @@ namespace DriveCloner
         }
         public bool TryTakeLog(out string line) { return log.TryDequeue(out line); }
 
-        // UI-only log (shown on screen but NOT written to the on-disk DriveCloner.log) - for credential material.
+        // UI-only log (shown on screen but NOT written to the on-disk Bedrock.log) - for credential material.
         private readonly ConcurrentQueue<string> uiLog = new ConcurrentQueue<string>();
         public void LogUi(string line) { uiLog.Enqueue(line); }
         public bool TryTakeUiLog(out string line) { return uiLog.TryDequeue(out line); }

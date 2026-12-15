@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Shown over the task pages while an operation runs: source -> target, a progress ring with the time left,
     // speed with a small graph, and the steps done so far. Purely a display - MainForm.OnTick feeds it.

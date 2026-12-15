@@ -4,7 +4,7 @@
 # Backup / scratch copies of the source
 *.orig
 *.bak
-1DriveCloner.cs
+1Bedrock.cs
 
 # hashcat potfile (cracked-hash cache) - never commit
 *.potfile

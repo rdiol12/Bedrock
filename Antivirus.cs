@@ -6,7 +6,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // One thing a scan found.
     internal sealed class Threat
@@ -100,7 +100,7 @@ namespace DriveCloner
                 }
                 if (!File.Exists(Path.Combine(home, "clamscan.exe"))) throw new IOException("the ClamAV download did not contain clamscan.exe.");
                 File.WriteAllText(Path.Combine(home, "SOURCE.txt"),
-                    "ClamAV " + ClamVersion + " (Cisco Talos) - GNU GPL v2, downloaded unmodified by DriveCloner from\r\n" + ClamUrl +
+                    "ClamAV " + ClamVersion + " (Cisco Talos) - GNU GPL v2, downloaded unmodified by Bedrock from\r\n" + ClamUrl +
                     "\r\nSource code: https://github.com/Cisco-Talos/clamav\r\nThe virus definitions in \"database\" come from database.clamav.net (freshclam).\r\n");
             }
             finally { try { File.Delete(zip); File.Delete(zip + ".part"); } catch (Exception) { } }
@@ -114,7 +114,7 @@ namespace DriveCloner
             Directory.CreateDirectory(db);
             string conf = Path.Combine(home, "freshclam.conf");
             File.WriteAllText(conf,
-                "# Written by DriveCloner\r\nDatabaseDirectory \"" + db + "\"\r\nDatabaseMirror database.clamav.net\r\n" +
+                "# Written by Bedrock\r\nDatabaseDirectory \"" + db + "\"\r\nDatabaseMirror database.clamav.net\r\n" +
                 "ScriptedUpdates yes\r\nConnectTimeout 30\r\nReceiveTimeout 0\r\n", Encoding.ASCII);
             StringBuilder log = new StringBuilder();
             int rc = ToolStore.Run(Path.Combine(home, "freshclam.exe"), "--config-file=\"" + conf + "\" --datadir=\"" + db + "\" --stdout --show-progress",
@@ -290,7 +290,7 @@ namespace DriveCloner
 
         // ---- quarantine ---------------------------------------------------------------------------------------------
 
-        // Moves the file into <drive>\DriveCloner-Quarantine\<when>\<its path>.quarantine and notes where it came from.
+        // Moves the file into <drive>\Bedrock-Quarantine\<when>\<its path>.quarantine and notes where it came from.
         // A file inside an archive cannot be moved on its own; that is reported, not forced.
         public static string Quarantine(Threat t, string stamp)
         {
@@ -299,7 +299,7 @@ namespace DriveCloner
             if (arrow > 0) src = src.Substring(0, arrow).Trim();   // Defender: "archive.zip->inner.exe"
             if (!File.Exists(src)) return "not found (it may be inside an archive)";
             string root = Path.GetPathRoot(src);
-            string folder = Path.Combine(root, @"DriveCloner-Quarantine\" + stamp);
+            string folder = Path.Combine(root, @"Bedrock-Quarantine\" + stamp);
             string rel = src.Substring(root.Length);
             string dst = Path.Combine(folder, rel + ".quarantine");
             Directory.CreateDirectory(Path.GetDirectoryName(dst));

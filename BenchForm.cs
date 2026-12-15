@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The disk results as a small table of read / write speeds with bars, CrystalDiskMark-style.
     internal sealed class DiskResults : Control, IThemed
@@ -129,7 +129,7 @@ namespace DriveCloner
             bar.SetBounds(20, 552, 580, 6);
             lblStatus.ForeColor = Theme.Sub; lblStatus.SetBounds(20, 562, 580, 20);
             lblTools.ForeColor = Theme.Sub; lblTools.SetBounds(20, 584, 380, 34);
-            lblTools.Text = "Uses Microsoft DiskSpd and 7-Zip (free). They are downloaded the first time into a DriveCloner-tools folder.";
+            lblTools.Text = "Uses Microsoft DiskSpd and 7-Zip (free). They are downloaded the first time into a Bedrock-tools folder.";
             btnCopy.Text = "Copy results"; btnCopy.SetBounds(410, 598, 92, 30);
             btnCopy.Click += delegate { try { Clipboard.SetText(Report()); lblStatus.Text = "Results copied."; } catch (Exception) { } };
             Button close = new FluentButton(); close.Text = "Close"; close.DialogResult = DialogResult.Cancel; close.SetBounds(510, 598, 90, 30);
@@ -289,7 +289,7 @@ namespace DriveCloner
         private string Report()
         {
             StringBuilder r = new StringBuilder();
-            r.AppendLine("DriveCloner speed test - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+            r.AppendLine("Bedrock speed test - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
             r.AppendLine(machine);
             r.AppendLine("Drive: " + cboTarget.Text);
             foreach (DiskTest d in grid.Tests)

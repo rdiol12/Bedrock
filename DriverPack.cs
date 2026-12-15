@@ -7,14 +7,14 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The full driver pack on the rescue USB (Strelec-style), built on Snappy Driver Installer Origin (SDIO, GPL v3,
     // https://www.glenn.delahoy.com/snappy-driver-installer-origin/). Nothing of it is in git or in the ISO:
     //   1. on a normal PC, Tools > Driver pack downloads SDIO itself (an official zip, over HTTPS) into
-    //      <USB>\DriveCloner-tools\SDIO and lets SDIO fetch its driver packs (DP_*.7z, from SDIO's own torrent);
-    //   2. DriveCloner reads every .inf in those packs once and writes a small index of hardware IDs
-    //      (SDIO\DriveCloner-index\<pack>.idx, text) - which driver fits which device;
+    //      <USB>\Bedrock-tools\SDIO and lets SDIO fetch its driver packs (DP_*.7z, from SDIO's own torrent);
+    //   2. Bedrock reads every .inf in those packs once and writes a small index of hardware IDs
+    //      (SDIO\Bedrock-index\<pack>.idx, text) - which driver fits which device;
     //   3. at boot, the rescue USB lists the devices that have NO driver, looks their hardware IDs up in that index,
     //      unpacks only the matching driver folders (SDIO's own 7-Zip) and loads them with drvload. Disk controllers
     //      (Intel RST/VMD, RAID), network and Wi-Fi cards, chipset and USB controllers come up; nothing else is loaded;
@@ -22,9 +22,9 @@ namespace DriveCloner
     // Packs can also be unpacked folders (SDIO\drivers\<name>\...), so any .inf tree dropped there is used too.
     internal static class DriverPack
     {
-        public const string Folder = "SDIO";                 // below a DriveCloner-tools folder
-        public const string IndexFolder = "DriveCloner-index";
-        public const string CacheFolder = "DriveCloner-cache";
+        public const string Folder = "SDIO";                 // below a Bedrock-tools folder
+        public const string IndexFolder = "Bedrock-index";
+        public const string CacheFolder = "Bedrock-cache";
         public const string PageUrl = "https://www.glenn.delahoy.com/snappy-driver-installer-origin/";
         public const string KnownZipUrl = "https://www.glenn.delahoy.com/downloads/sdio/SDIO_2.0.9.894.zip";
 
@@ -45,7 +45,7 @@ namespace DriveCloner
                 try
                 {
                     string d = Path.Combine(root, Folder);
-                    if (Directory.Exists(Path.Combine(d, IndexFolder)) && Directory.GetFiles(Path.Combine(d, IndexFolder), "*.idx").Length > 0) return d;
+                    if (Directory.Exists(IndexDir(d)) && Directory.GetFiles(IndexDir(d), "*.idx").Length > 0) return d;
                 }
                 catch (Exception) { }
             }
@@ -152,7 +152,7 @@ namespace DriveCloner
             File.Delete(zip);
             File.WriteAllText(Path.Combine(sdio, "SOURCE.txt"),
                 "Snappy Driver Installer Origin by Glenn Delahoy - free software, GNU GPL v3 (source: https://sourceforge.net/projects/snappy-driver-installer-origin/).\r\n" +
-                "Downloaded unmodified by DriveCloner from " + url + "\r\n" +
+                "Downloaded unmodified by Bedrock from " + url + "\r\n" +
                 "The driver packs in .\\drivers are the hardware makers' own drivers, fetched by SDIO itself.\r\n");
             if (SdioExe(sdio) == null) throw new IOException("The SDIO download has no SDIO program for this PC in it.");
         }
@@ -178,9 +178,9 @@ namespace DriveCloner
             string args;
             if (all)
             {
-                string script = Path.Combine(sdio, "DriveCloner-get-all.txt");
+                string script = Path.Combine(sdio, "Bedrock-get-all.txt");
                 File.WriteAllText(script,
-                    "# Written by DriveCloner: fetch SDIO's indexes and every driver pack, install nothing.\r\n" +
+                    "# Written by Bedrock: fetch SDIO's indexes and every driver pack, install nothing.\r\n" +
                     "logging on\r\nenableinstall off\r\ninit\r\ncheckupdates\r\nonerror goto :end\r\n" +
                     "get indexes\r\nget driverpacks all\r\n:end\r\nend\r\n");
                 args = "-script:\"" + script + "\" -license:1 -norestorepnt -nosnapshot";
@@ -228,7 +228,7 @@ namespace DriveCloner
         //   F <tab> id <tab> .inf path inside the pack <tab> class <tab> yyyyMMdd <tab> version
         //   H <tab> file id <tab> arch bits (1 x86, 2 x64, 4 ARM64) <tab> hwid <tab> hwid ...   (lower case)
 
-        private static string IndexDir(string sdio) { return Path.Combine(sdio, IndexFolder); }
+        private static string IndexDir(string sdio) { return Legacy.Existing(sdio, IndexFolder); }   // or DriveCloner-index
         private static string IndexFile(string sdio, string pack) { return Path.Combine(IndexDir(sdio), Path.GetFileName(pack) + ".idx"); }
 
         private static string Stamp(string pack)
@@ -406,7 +406,7 @@ namespace DriveCloner
         // Where unpacked drivers go: the USB stick (kept for the next boot) when it can be written, else TEMP.
         private static string CacheDir(string sdio)
         {
-            string d = Path.Combine(sdio, CacheFolder);
+            string d = Legacy.Existing(sdio, CacheFolder);
             try
             {
                 Directory.CreateDirectory(d);
@@ -415,7 +415,7 @@ namespace DriveCloner
                 File.Delete(probe);
                 return d;
             }
-            catch (Exception) { return Path.Combine(Path.GetTempPath(), "DriveCloner-drivers"); }
+            catch (Exception) { return Path.Combine(Path.GetTempPath(), "Bedrock-drivers"); }
         }
 
         // Unpacks the folder of each picked .inf (once per folder). Returns the .inf paths on disk.

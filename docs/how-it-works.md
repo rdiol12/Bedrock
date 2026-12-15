@@ -1,4 +1,4 @@
-# How DriveCloner works
+# How Bedrock works
 
 Every picture and video on this page is the **real rescue USB**, booted in a virtual machine by the
 `boot-test` CI job: the ISO built from this repository starts in QEMU, the test clicks through the app
@@ -27,7 +27,7 @@ the rescue desktop around it.
 ## 1. The rescue USB desktop
 
 Boot the PC from the rescue USB (on its own or from a Ventoy stick). It comes up in under a minute on
-a small desktop of its own, with DriveCloner already open: desktop icons, a taskbar with a clock and
+a small desktop of its own, with Bedrock already open: desktop icons, a taskbar with a clock and
 network icon, and a Start menu that holds every tool on the USB.
 
 ![Rescue USB tour](media/videos/rescue-usb-tour.gif)
@@ -35,7 +35,7 @@ network icon, and a Start menu that holds every tool on the USB.
 | | |
 |---|---|
 | ![Rescue desktop](media/screens/01-rescue-desktop.png) | ![Start menu](media/screens/02-start-menu.png) |
-| **Boots straight into DriveCloner.** | **Start menu:** tools by category: backup and restore, disk tools, passwords and accounts, network, repair, registry, drivers, utilities. |
+| **Boots straight into Bedrock.** | **Start menu:** tools by category: backup and restore, disk tools, passwords and accounts, network, repair, registry, drivers, utilities. |
 | ![Start search](media/screens/03-start-search.png) | ![This PC](media/screens/04-this-pc-files.png) |
 | **Type to search** any tool. | **This PC** opens a real file manager (Explorer++) to copy files by hand. |
 

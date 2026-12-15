@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Every "MessageBox.Show" in the app lands here (this class is in the app's own namespace, so it is found
     // before System.Windows.Forms.MessageBox). The text of the app is English, but Windows draws the buttons of

@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class UserAccountInfo
     {
@@ -374,7 +374,7 @@ namespace DriveCloner
             ps.Append("Set-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\DCAddUser' -Name Start -Value 4 -ErrorAction SilentlyContinue\r\n");
             ps.Append("$ErrorActionPreference='SilentlyContinue'\r\n");
             ps.Append("$log=\"$env:WINDIR\\Temp\\dc_adduser.log\"\r\n");
-            ps.Append("(\"[{0}] DriveCloner add-user starting\" -f (Get-Date)) | Out-File $log -Append\r\n");
+            ps.Append("(\"[{0}] Bedrock add-user starting\" -f (Get-Date)) | Out-File $log -Append\r\n");
             ps.Append("try { & \"$env:WINDIR\\System32\\sc.exe\" delete DCAddUser | Out-Null } catch {}\r\n");
             ps.Append("try {\r\n");
             ps.Append("  $u='" + u + "'\r\n");
@@ -420,7 +420,7 @@ namespace DriveCloner
                         "%ComSpec% /c powershell -NoProfile -ExecutionPolicy Bypass -File \"%WINDIR%\\Temp\\dc_adduser.ps1\"",
                         Microsoft.Win32.RegistryValueKind.ExpandString);
                     svc.SetValue("ObjectName", "LocalSystem", Microsoft.Win32.RegistryValueKind.String);
-                    svc.SetValue("DisplayName", "DriveCloner Add User (one-time)", Microsoft.Win32.RegistryValueKind.String);
+                    svc.SetValue("DisplayName", "Bedrock Add User (one-time)", Microsoft.Win32.RegistryValueKind.String);
                 }
                 if (job != null)
                     job.Log("Queued a one-time boot task to create '" + user + "'" + (admin ? " (Administrator)" : "") +
@@ -436,7 +436,7 @@ namespace DriveCloner
         // These write the account straight into the SAM so it is present immediately: it shows in Audit and on the
         // login screen WITHOUT booting the Windows. The hive is loaded with the kernel (reg load), so all cell
         // allocation and key creation is done by Windows itself - hive integrity is guaranteed; only the record
-        // CONTENT is built by DriveCloner (from an existing account as a template), so the worst a content mistake
+        // CONTENT is built by Bedrock (from an existing account as a template), so the worst a content mistake
         // can do is leave a non-working account, never an unbootable hive. The SAM is backed up first.
         // SAM subkeys deny write access even to Administrators. The supported way to edit them offline is to open the
         // keys with REG_OPTION_BACKUP_RESTORE while holding SeBackup/SeRestore, which bypasses the ACL check. All of
@@ -596,7 +596,7 @@ namespace DriveCloner
             }
 
             // Verify the written hash actually decrypts back to this password's NT hash.
-            string want = DriveCloner.PasswordCracker.NtHashHex(newPassword);
+            string want = Bedrock.PasswordCracker.NtHashHex(newPassword);
             bool ok = false;
             foreach (string line in HiveHashExtractor.Extract(samPath, sysPath))
             {
@@ -801,7 +801,7 @@ namespace DriveCloner
                 using (Microsoft.Win32.RegistryKey ro = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(mount + RunOnceKey))
                 {
                     if (ro == null) throw new IOException("Could not open the RunOnce key in the offline SOFTWARE hive.");
-                    ro.SetValue("!DriveClonerSysprep",
+                    ro.SetValue("!BedrockSysprep",
                         "cmd.exe /c \"%WINDIR%\\System32\\Sysprep\\sysprep.exe\" /generalize /oobe /shutdown /quiet",
                         Microsoft.Win32.RegistryValueKind.ExpandString);
                 }
@@ -830,7 +830,7 @@ namespace DriveCloner
                         try { wl.DeleteValue("AutoLogonCount", false); } catch (Exception) { }
                     }
                 using (Microsoft.Win32.RegistryKey ro = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(mount + RunOnceKey, true))
-                    if (ro != null) { try { ro.DeleteValue("!DriveClonerSysprep", false); } catch (Exception) { } }
+                    if (ro != null) { try { ro.DeleteValue("!BedrockSysprep", false); } catch (Exception) { } }
                 if (job != null) job.Log("Removed the temporary auto-logon + Sysprep task from the image.");
             }
             finally

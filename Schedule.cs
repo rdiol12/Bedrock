@@ -17,17 +17,17 @@ using System.Windows.Forms;
 // Scheduled backups.
 //
 //   BackupPlan     one saved schedule: which drive, what kind of backup, where to, how often, how many to keep.
-//   BackupPlans    loads / saves plans (%ProgramData%\DriveCloner\Schedules\*.plan; in WinPE also the PC's own Windows).
+//   BackupPlans    loads / saves plans (%ProgramData%\Bedrock\Schedules\*.plan; in WinPE also the PC's own Windows).
 //   TaskSched      registers a plan with the Windows Task Scheduler (schtasks.exe + task XML), runs as SYSTEM.
 //   PlanRunner     runs a plan once: finds the drive by serial number, finds the backup drive by volume serial
 //                  (drive letters change, above all between Windows and the rescue USB), calls the normal backup code
 //                  in MainForm, then deletes the oldest backups beyond "keep".
-//   Cli            DriveCloner.exe /schedule "<plan>"  and  DriveCloner.exe /backup /disk:.. /to:..  (no window).
+//   Cli            Bedrock.exe /schedule "<plan>"  and  Bedrock.exe /backup /disk:.. /to:..  (no window).
 //   ScheduleView / ScheduleForm   the "Scheduled backups" page and its New / Edit dialog.
 //
 // The scheduler layer is thin on purpose: the backup itself is exactly what the "Back up a drive" page does.
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class BackupPlan
     {
@@ -107,7 +107,7 @@ namespace DriveCloner
         // ---- file format: key=value lines, UTF-8 ----
         public string Serialize()
         {
-            StringBuilder sb = new StringBuilder("# DriveCloner scheduled backup. Edit it in DriveCloner, not by hand.\r\n");
+            StringBuilder sb = new StringBuilder("# Bedrock scheduled backup. Edit it in Bedrock, not by hand.\r\n");
             Action<string, string> W = delegate(string k, string v) { sb.Append(k).Append('=').Append((v ?? "").Replace("\r", " ").Replace("\n", " ")).Append("\r\n"); };
             CultureInfo ci = CultureInfo.InvariantCulture;
             W("Name", Name); W("Kind", Wim ? "wim" : "image");
@@ -161,10 +161,10 @@ namespace DriveCloner
 
     internal static class BackupPlans
     {
-        // %ProgramData%\DriveCloner - shared by the window (an admin) and the scheduled task (SYSTEM).
+        // %ProgramData%\Bedrock - shared by the window (an admin) and the scheduled task (SYSTEM).
         public static string Home
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DriveCloner"); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Bedrock"); }
         }
 
         public static string Folder { get { return Path.Combine(Home, "Schedules"); } }
@@ -189,7 +189,7 @@ namespace DriveCloner
                     {
                         if (di.DriveType != DriveType.Fixed && di.DriveType != DriveType.Removable) continue;
                         if (!di.IsReady || char.ToUpperInvariant(di.Name[0]) == 'X') continue;
-                        ReadFolder(all, Path.Combine(di.Name, @"ProgramData\DriveCloner\Schedules"), true);
+                        foreach (string home in Legacy.Names("Bedrock")) ReadFolder(all, Path.Combine(di.Name, @"ProgramData\" + home + @"\Schedules"), true);
                     }
                     catch (Exception) { }
                 }
@@ -273,7 +273,7 @@ namespace DriveCloner
     }
 
     // The scheduled task runs as SYSTEM, so what it runs and what it reads must not be changeable by ordinary users:
-    // %ProgramData%\DriveCloner gets SYSTEM + Administrators full control, Users read-only, and the Schedules folder
+    // %ProgramData%\Bedrock gets SYSTEM + Administrators full control, Users read-only, and the Schedules folder
     // (which holds network share passwords) is SYSTEM + Administrators only.
     internal static class Secure
     {
@@ -337,7 +337,7 @@ namespace DriveCloner
             {
                 const int UI_FORBIDDEN = 0x1, LOCAL_MACHINE = 0x4;
                 bool ok = protect
-                    ? CryptProtectData(ref inB, "DriveCloner schedule", ref ent, IntPtr.Zero, IntPtr.Zero, UI_FORBIDDEN | LOCAL_MACHINE, ref outB)
+                    ? CryptProtectData(ref inB, "Bedrock schedule", ref ent, IntPtr.Zero, IntPtr.Zero, UI_FORBIDDEN | LOCAL_MACHINE, ref outB)
                     : CryptUnprotectData(ref inB, IntPtr.Zero, ref ent, IntPtr.Zero, IntPtr.Zero, UI_FORBIDDEN, ref outB);
                 if (!ok || outB.pbData == IntPtr.Zero) return null;
                 byte[] r = new byte[outB.cbData]; Marshal.Copy(outB.pbData, r, 0, outB.cbData); return r;
@@ -389,10 +389,10 @@ namespace DriveCloner
         // Task Scheduler is not part of WinPE.
         public static bool Available { get { return !BackupPlans.SafeIsWinPe() && File.Exists(Schtasks); } }
 
-        public static string TaskName(BackupPlan p) { return "\\DriveCloner\\Backup - " + p.Id; }
+        public static string TaskName(BackupPlan p) { return "\\Bedrock\\Backup - " + p.Id; }
 
-        // The copy of DriveCloner.exe the task runs, so the schedule keeps working if the downloaded file is moved.
-        public static string ExePath { get { return Path.Combine(BackupPlans.Home, "DriveCloner.exe"); } }
+        // The copy of Bedrock.exe the task runs, so the schedule keeps working if the downloaded file is moved.
+        public static string ExePath { get { return Path.Combine(BackupPlans.Home, "Bedrock.exe"); } }
 
         public static void InstallExe()
         {
@@ -427,8 +427,8 @@ namespace DriveCloner
             string exe = SecurityElement.Escape(ExePath);
             return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
                 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
-                "  <RegistrationInfo>\r\n    <Author>DriveCloner</Author>\r\n" +
-                "    <Description>" + SecurityElement.Escape("DriveCloner scheduled backup \"" + p.Name + "\": " + p.WhatText + " to " + p.Folder) + "</Description>\r\n" +
+                "  <RegistrationInfo>\r\n    <Author>Bedrock</Author>\r\n" +
+                "    <Description>" + SecurityElement.Escape("Bedrock scheduled backup \"" + p.Name + "\": " + p.WhatText + " to " + p.Folder) + "</Description>\r\n" +
                 "  </RegistrationInfo>\r\n" +
                 "  <Triggers>\r\n    <CalendarTrigger>\r\n" + trig + "    </CalendarTrigger>\r\n  </Triggers>\r\n" +
                 "  <Principals>\r\n    <Principal id=\"Author\">\r\n      <UserId>S-1-5-18</UserId>\r\n      <RunLevel>HighestAvailable</RunLevel>\r\n" +
@@ -460,7 +460,7 @@ namespace DriveCloner
         public static void Register(BackupPlan p)
         {
             InstallExe();
-            string xml = Path.Combine(Path.GetTempPath(), "DriveCloner-task-" + Guid.NewGuid().ToString("N") + ".xml");
+            string xml = Path.Combine(Path.GetTempPath(), "Bedrock-task-" + Guid.NewGuid().ToString("N") + ".xml");
             try
             {
                 File.WriteAllText(xml, BuildXml(p), Encoding.Unicode);
@@ -473,12 +473,20 @@ namespace DriveCloner
 
         public static void Remove(BackupPlan p)
         {
-            try { Proc.Run(Schtasks, "/Delete /TN \"" + TaskName(p) + "\" /F", null, null, new StringBuilder()); } catch (Exception) { }
+            DeleteByName(TaskName(p));
+            DeleteByName("\\" + Legacy.OldName + "\\Backup - " + p.Id);   // left by the app's old name, if it is still there
         }
 
-        public static bool Exists(BackupPlan p)
+        public static bool Exists(BackupPlan p) { return ExistsByName(TaskName(p)); }
+
+        public static void DeleteByName(string name)
         {
-            try { return Proc.Run(Schtasks, "/Query /TN \"" + TaskName(p) + "\"", null, null, new StringBuilder()) == 0; }
+            try { Proc.Run(Schtasks, "/Delete /TN \"" + name + "\" /F", null, null, new StringBuilder()); } catch (Exception) { }
+        }
+
+        public static bool ExistsByName(string name)
+        {
+            try { return Proc.Run(Schtasks, "/Query /TN \"" + name + "\"", null, null, new StringBuilder()) == 0; }
             catch (Exception) { return false; }
         }
     }
@@ -710,9 +718,9 @@ namespace DriveCloner
     }
 
     // Command line (no window):
-    //   DriveCloner.exe /schedule "<name>"      run a saved schedule now (this is what Task Scheduler runs)
-    //   DriveCloner.exe /backup /disk:<number or serial> /to:<folder> [/wim:<letter>] [/keep:<n>] [/noverify] [/skipbad] [/small] [/name:<name>]
-    //   DriveCloner.exe /schedules              list the saved schedules
+    //   Bedrock.exe /schedule "<name>"      run a saved schedule now (this is what Task Scheduler runs)
+    //   Bedrock.exe /backup /disk:<number or serial> /to:<folder> [/wim:<letter>] [/keep:<n>] [/noverify] [/skipbad] [/small] [/name:<name>]
+    //   Bedrock.exe /schedules              list the saved schedules
     // Works in the normal Windows and in the rescue USB (for example from a startup script). Exit code 0 = OK.
     internal static class Cli
     {
@@ -733,7 +741,7 @@ namespace DriveCloner
             try { AttachConsole(-1); Say(""); } catch (Exception) { }
             string verb = args[0].ToLowerInvariant().TrimStart('-', '/');
             if (verb == "help" || verb == "?") { Usage(); return 0; }
-            if (!isAdmin) { Say("DriveCloner: run this from an administrator command prompt (it reads drives directly)."); return 3; }
+            if (!isAdmin) { Say("Bedrock: run this from an administrator command prompt (it reads drives directly)."); return 3; }
             if (!BackupPlans.SafeIsWinPe()) Ventoy.AppDirOverride = BackupPlans.Home;   // reports go where the window can show them
 
             if (verb == "schedules")
@@ -749,7 +757,7 @@ namespace DriveCloner
             {
                 if (args.Length < 2) { Usage(); return 2; }
                 p = BackupPlans.Find(args[1]);
-                if (p == null) { Say("No saved schedule called \"" + args[1] + "\". DriveCloner.exe /schedules lists them."); return 2; }
+                if (p == null) { Say("No saved schedule called \"" + args[1] + "\". Bedrock.exe /schedules lists them."); return 2; }
             }
             else
             {
@@ -759,7 +767,7 @@ namespace DriveCloner
             }
 
             bool created;
-            using (Mutex m = new Mutex(false, "Global\\DriveCloner.ScheduledBackup", out created))
+            using (Mutex m = new Mutex(false, "Global\\Bedrock.ScheduledBackup", out created))
             {
                 bool mine = false;
                 try { mine = m.WaitOne(0); } catch (AbandonedMutexException) { mine = true; }
@@ -864,16 +872,16 @@ namespace DriveCloner
 
         private static void Usage()
         {
-            Say("DriveCloner command line (run as administrator; works in Windows and in the rescue USB):");
-            Say("  DriveCloner.exe /backup /disk:<number or serial> /to:<folder> [options]");
+            Say("Bedrock command line (run as administrator; works in Windows and in the rescue USB):");
+            Say("  Bedrock.exe /backup /disk:<number or serial> /to:<folder> [options]");
             Say("      /wim:<letter>   save one partition as .wim instead of an exact copy of the whole drive");
             Say("      /keep:<n>       keep the newest n backups of this name in the folder, delete older ones");
             Say("      /name:<name>    file name start (default: the drive's model)");
             Say("      /noverify  /skipbad  /small");
-            Say("  DriveCloner.exe /schedule \"<name>\"   run a saved schedule now");
-            Say("  DriveCloner.exe /schedules            list saved schedules");
-            Say("Example:  DriveCloner.exe /backup /disk:0 /to:E:\\Backups /keep:3");
-            Say("In a batch file:  start /wait \"\" DriveCloner.exe /backup ...   (waits, and sets %ERRORLEVEL%)");
+            Say("  Bedrock.exe /schedule \"<name>\"   run a saved schedule now");
+            Say("  Bedrock.exe /schedules            list saved schedules");
+            Say("Example:  Bedrock.exe /backup /disk:0 /to:E:\\Backups /keep:3");
+            Say("In a batch file:  start /wait \"\" Bedrock.exe /backup ...   (waits, and sets %ERRORLEVEL%)");
             Say("Exit code: 0 OK, 1 failed, 2 bad command, 3 not administrator, 4 another backup running, 5 cancelled.");
         }
     }
@@ -966,7 +974,7 @@ namespace DriveCloner
                 Theme.Card(g, b, rad, t.Card, t.Warn);
                 Icons.Badge(g, new RectangleF(b.X + Theme.S(4), b.Y + Theme.S(4), Theme.S(28), Theme.S(28)), '!', t.Warn, t.Card);
                 Theme.Write(g, "Rescue USB: schedules can't start by themselves here (there is no Task Scheduler). Schedules saved in this " +
-                    "PC's Windows are listed below - Run now runs one. From a script:  DriveCloner.exe /backup /disk:0 /to:E:\\Backups",
+                    "PC's Windows are listed below - Run now runs one. From a script:  Bedrock.exe /backup /disk:0 /to:E:\\Backups",
                     Font, t.Text, new Rectangle(b.X + Theme.S(40), b.Y + Theme.S(4), b.Width - Theme.S(52), b.Height - Theme.S(8)), true);
             }
 
@@ -1058,7 +1066,7 @@ namespace DriveCloner
         {
             isNew = existing == null;
             plan = existing ?? new BackupPlan();
-            Text = isNew ? "DriveCloner - New scheduled backup" : "DriveCloner - Edit scheduled backup";
+            Text = isNew ? "Bedrock - New scheduled backup" : "Bedrock - Edit scheduled backup";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(540, 470);

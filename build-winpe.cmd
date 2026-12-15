@@ -1,17 +1,17 @@
 @echo off
 rem ===========================================================================
-rem  build-winpe.cmd  -  builds a minimal bootable WinPE that auto-runs DriveCloner,
-rem  and outputs DriveClonerPE.iso to drop on a Ventoy drive.
+rem  build-winpe.cmd  -  builds a minimal bootable WinPE that auto-runs Bedrock,
+rem  and outputs BedrockPE.iso to drop on a Ventoy drive.
 rem
-rem  Usage:  build-winpe.cmd          normal x64 PCs  -> DriveClonerPE.iso
-rem          build-winpe.cmd arm64    ARM laptops (Snapdragon etc.) -> DriveClonerPE-arm64.iso
+rem  Usage:  build-winpe.cmd          normal x64 PCs  -> BedrockPE.iso
+rem          build-winpe.cmd arm64    ARM laptops (Snapdragon etc.) -> BedrockPE-arm64.iso
 rem                                   EXPERIMENTAL - see "ARM laptops" in README.md
 rem
 rem  Needs: run as Administrator, ~8 GB free, internet (to fetch the Windows ADK
 rem  the first time). Re-running reuses an already-installed ADK.
 rem ===========================================================================
 setlocal EnableExtensions EnableDelayedExpansion
-title Build DriveCloner WinPE
+title Build Bedrock WinPE
 
 rem --- target architecture: amd64 (default) or arm64 ---
 set "ARCH=amd64"
@@ -32,26 +32,26 @@ if %errorlevel% neq 0 (
 )
 
 set "HERE=%~dp0"
-set "APP=%HERE%DriveCloner.exe"
+set "APP=%HERE%Bedrock.exe"
 if not exist "%APP%" (
-    echo ERROR: DriveCloner.exe not found next to this script.
+    echo ERROR: Bedrock.exe not found next to this script.
     echo Build it first with Build.cmd, then run this again.
     pause & exit /b 1
 )
 
-set "WORK=%SystemDrive%\DriveClonerPE"
+set "WORK=%SystemDrive%\BedrockPE"
 set "DL=%WORK%\dl"
 if not exist "%DL%" mkdir "%DL%"
 
 set "KIT=%ProgramFiles(x86)%\Windows Kits\10\Assessment and Deployment Kit"
 set "DT=%KIT%\Deployment Tools"
 set "OCS=%KIT%\Windows Preinstallation Environment\%ARCH%\WinPE_OCs"
-set "ISO=%HERE%DriveClonerPE.iso"
+set "ISO=%HERE%BedrockPE.iso"
 set "DRV=%HERE%drivers"
 set "NETDRV=%HERE%net-drivers"
 if "%ARCH%"=="arm64" (
     rem An ARM image needs ARM64 drivers; x64 ones cannot load there, so they live in their own folders.
-    set "ISO=%HERE%DriveClonerPE-arm64.iso"
+    set "ISO=%HERE%BedrockPE-arm64.iso"
     set "DRV=%HERE%drivers-arm64"
     set "NETDRV=%HERE%net-drivers-arm64"
 )
@@ -94,7 +94,7 @@ if exist "%MNT%" rmdir /s /q "%MNT%"
 mkdir "%MNT%"
 dism /Mount-Image /ImageFile:"%WORK%\pe\media\sources\boot.wim" /Index:1 /MountDir:"%MNT%" || (echo mount failed & pause & exit /b 1)
 
-rem --- add only what DriveCloner needs, in dependency order ---
+rem --- add only what Bedrock needs, in dependency order ---
 for %%P in (WMI NetFx Scripting PowerShell StorageWMI DismCmdlets) do (
     echo Adding WinPE-%%P ...
     dism /Image:"%MNT%" /Add-Package /PackagePath:"%OCS%\WinPE-%%P.cab"
@@ -129,36 +129,36 @@ if "%ARCH%"=="arm64" (
 rem --- more scratch space (.NET GUI needs headroom) ---
 dism /Image:"%MNT%" /Set-ScratchSpace:512
 
-rem --- embed DriveCloner and auto-launch it ---
-if not exist "%MNT%\DriveCloner" mkdir "%MNT%\DriveCloner"
-copy /y "%APP%" "%MNT%\DriveCloner\" >nul
+rem --- embed Bedrock and auto-launch it ---
+if not exist "%MNT%\Bedrock" mkdir "%MNT%\Bedrock"
+copy /y "%APP%" "%MNT%\Bedrock\" >nul
 rem  restic.exe (encrypted vault backups), when it is next to this script, so vaults work offline on the USB.
-if exist "%HERE%restic.exe" copy /y "%HERE%restic.exe" "%MNT%\DriveCloner\" >nul
+if exist "%HERE%restic.exe" copy /y "%HERE%restic.exe" "%MNT%\Bedrock\" >nul
 rem  bootsect.exe (ADK) so "Repair Windows startup" can rewrite the MBR boot code of Legacy disks.
-if exist "%DT%\%ARCH%\BCDBoot\bootsect.exe" copy /y "%DT%\%ARCH%\BCDBoot\bootsect.exe" "%MNT%\DriveCloner\" >nul
+if exist "%DT%\%ARCH%\BCDBoot\bootsect.exe" copy /y "%DT%\%ARCH%\BCDBoot\bootsect.exe" "%MNT%\Bedrock\" >nul
 rem  smartctl.exe + drivedb.h (disk health, smartmontools GPL-2.0) when they are next to this script.
-for %%F in (smartctl.exe drivedb.h smartctl-NOTICE.txt) do if exist "%HERE%%%F" copy /y "%HERE%%%F" "%MNT%\DriveCloner\" >nul
+for %%F in (smartctl.exe drivedb.h smartctl-NOTICE.txt) do if exist "%HERE%%%F" copy /y "%HERE%%%F" "%MNT%\Bedrock\" >nul
 
 rem  Explorer++ (open-source file manager, GPL v3) for the desktop's "This PC" / "Files": WinPE has no Explorer.
 rem  Downloaded once into "explorerpp-<arch>" next to this script; skipped without internet. Set NOEXPLORERPP=1 to leave it out.
 if not defined NOEXPLORERPP (
     powershell -NoProfile -ExecutionPolicy Bypass -File "%HERE%pe-builder\get-explorerpp.ps1" -Arch %ARCH% -Dest "%HERE%explorerpp-%ARCH%"
-    if exist "%HERE%explorerpp-%ARCH%\Explorer++.exe" xcopy /e /i /y /q "%HERE%explorerpp-%ARCH%" "%MNT%\DriveCloner\ExplorerPP\" >nul
+    if exist "%HERE%explorerpp-%ARCH%\Explorer++.exe" xcopy /e /i /y /q "%HERE%explorerpp-%ARCH%" "%MNT%\Bedrock\ExplorerPP\" >nul
 )
 
-rem  wpeinit (networking), then the Windows-style desktop (DriveCloner.exe /desktop: taskbar, Start menu, icons; it opens
-rem  DriveCloner itself). The desktop only ends if it fails: then DriveCloner alone, then a console.
+rem  wpeinit (networking), then the Windows-style desktop (Bedrock.exe /desktop: taskbar, Start menu, icons; it opens
+rem  Bedrock itself). The desktop only ends if it fails: then Bedrock alone, then a console.
 > "%MNT%\Windows\System32\startnet.cmd" echo wpeinit
 rem  CI only: if an attached disk carries DC_SETPW_BOOTTEST.flag, run the Set/remove-admin boot test and show the
 rem  result. In every normal boot no disk has the flag, so this returns at once and shows nothing.
->> "%MNT%\Windows\System32\startnet.cmd" echo start "DriveCloner set-password boot test" /wait "%%SystemDrive%%\DriveCloner\DriveCloner.exe" /setpw-boottest
->> "%MNT%\Windows\System32\startnet.cmd" echo start "DriveCloner desktop" /wait "%%SystemDrive%%\DriveCloner\DriveCloner.exe" /desktop
+>> "%MNT%\Windows\System32\startnet.cmd" echo start "Bedrock set-password boot test" /wait "%%SystemDrive%%\Bedrock\Bedrock.exe" /setpw-boottest
+>> "%MNT%\Windows\System32\startnet.cmd" echo start "Bedrock desktop" /wait "%%SystemDrive%%\Bedrock\Bedrock.exe" /desktop
 rem  ARM64: if the normal exe could not start, try the x64-only build (runs under x64 emulation) when it was supplied.
-if "%ARCH%"=="arm64" if exist "%HERE%DriveCloner-x64.exe" (
-    copy /y "%HERE%DriveCloner-x64.exe" "%MNT%\DriveCloner\" >nul
-    >> "%MNT%\Windows\System32\startnet.cmd" echo if errorlevel 1 start "DriveCloner desktop" /wait "%%SystemDrive%%\DriveCloner\DriveCloner-x64.exe" /desktop
+if "%ARCH%"=="arm64" if exist "%HERE%Bedrock-x64.exe" (
+    copy /y "%HERE%Bedrock-x64.exe" "%MNT%\Bedrock\" >nul
+    >> "%MNT%\Windows\System32\startnet.cmd" echo if errorlevel 1 start "Bedrock desktop" /wait "%%SystemDrive%%\Bedrock\Bedrock-x64.exe" /desktop
 )
->> "%MNT%\Windows\System32\startnet.cmd" echo start "DriveCloner" /wait "%%SystemDrive%%\DriveCloner\DriveCloner.exe"
+>> "%MNT%\Windows\System32\startnet.cmd" echo start "Bedrock" /wait "%%SystemDrive%%\Bedrock\Bedrock.exe"
 >> "%MNT%\Windows\System32\startnet.cmd" echo cmd.exe
 
 rem --- inject drivers (NIC / storage) from a "drivers" folder next to this script, if present ---
@@ -173,12 +173,12 @@ if exist "%DRV%" (
 )
 
 rem --- bundled network (Ethernet) drivers from "net-drivers": injected so wpeinit brings the wired line up at boot,
-rem  and copied next to DriveCloner.exe so the app can retry them (drvload) when no installed Windows is attached ---
+rem  and copied next to Bedrock.exe so the app can retry them (drvload) when no installed Windows is attached ---
 if exist "%NETDRV%" (
     echo.
     echo === Injecting bundled network drivers from "%NETDRV%" ===
     dism /Image:"%MNT%" /Add-Driver /Driver:"%NETDRV%" /Recurse /ForceUnsigned
-    xcopy /e /i /y /q "%NETDRV%" "%MNT%\DriveCloner\net-drivers\" >nul
+    xcopy /e /i /y /q "%NETDRV%" "%MNT%\Bedrock\net-drivers\" >nul
 )
 
 rem --- remote access: the screen over VNC and cmd / PowerShell over SSH, started by itself at boot (no screen needed).
@@ -187,8 +187,8 @@ rem  with the settings and the downloaded TightVNC + OpenSSH. The script then ho
 if exist "%HERE%remote-tools\rescue-remote.ps1" if exist "%HERE%remote-tools\remote-access.ini" if not defined NOX64 (
     echo.
     echo === Adding remote access from "%HERE%remote-tools" ===
-    if exist "%MNT%\DriveCloner\remote" rmdir /s /q "%MNT%\DriveCloner\remote"
-    xcopy /e /i /y /q "%HERE%remote-tools" "%MNT%\DriveCloner\remote\" >nul
+    if exist "%MNT%\Bedrock\remote" rmdir /s /q "%MNT%\Bedrock\remote"
+    xcopy /e /i /y /q "%HERE%remote-tools" "%MNT%\Bedrock\remote\" >nul
     powershell -NoProfile -ExecutionPolicy Bypass -File "%HERE%remote-tools\rescue-remote.ps1" -Prepare "%MNT%"
 )
 
@@ -213,7 +213,7 @@ echo.
 echo ===========================================================================
 echo  DONE.  Created:  %ISO%
 if "%ARCH%"=="arm64" goto :donearm
-echo  Copy that .iso onto your Ventoy drive and boot it - DriveCloner starts
+echo  Copy that .iso onto your Ventoy drive and boot it - Bedrock starts
 echo  automatically (close it to drop to a command prompt).
 echo ===========================================================================
 pause

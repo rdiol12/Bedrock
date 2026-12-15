@@ -6,7 +6,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // "New SID": gives a cloned or restored Windows its own machine SID, so copies of one PC stop clashing on a network
     // or domain. Since the September 2025 updates, PCs that share a machine SID fail Kerberos / NTLM sign-ins to each
@@ -20,7 +20,7 @@ namespace DriveCloner
     //  - Offline (rescue USB, or another disk): a one-shot boot command is set in the target's SYSTEM hive
     //    (HKLM\SYSTEM\Setup CmdLine + SetupType 2, the mechanism Windows setup itself uses). On the target's next start
     //    it clears itself, then runs Sysprep, which restarts into setup.
-    //  - The Windows DriveCloner is running on: Sysprep runs now and restarts the PC.
+    //  - The Windows Bedrock is running on: Sysprep runs now and restarts the PC.
     internal sealed class NewSidOptions
     {
         public string ComputerName = "*";      // "*" = random; or a pattern like ProvisionOptions.NamePattern
@@ -31,10 +31,10 @@ namespace DriveCloner
 
     internal static class NewSid
     {
-        private const string ScriptName = "DriveCloner-NewSid.cmd", AnswerName = "DriveCloner-NewSid.xml";
+        private const string ScriptName = "Bedrock-NewSid.cmd", AnswerName = "Bedrock-NewSid.xml";
 
         // Left by "Generalize for imaging" until Sysprep has run; the rescue USB looks for it to offer the capture.
-        public const string ImagingFlag = @"Windows\Setup\Scripts\DriveCloner-GeneralizeForImaging.flag";
+        public const string ImagingFlag = @"Windows\Setup\Scripts\Bedrock-GeneralizeForImaging.flag";
 
         public static bool IsRunningWindows(string root)
         {
@@ -107,8 +107,8 @@ namespace DriveCloner
         {
             StringBuilder s = new StringBuilder();
             s.Append("@echo off\r\nsetlocal EnableExtensions\r\n");
-            s.Append("set \"LOG=%WINDIR%\\Temp\\DriveCloner-NewSid.log\"\r\n");
-            s.Append(">>\"%LOG%\" echo ==== %DATE% %TIME% DriveCloner: new machine SID (Sysprep /generalize) ====\r\n");
+            s.Append("set \"LOG=%WINDIR%\\Temp\\Bedrock-NewSid.log\"\r\n");
+            s.Append(">>\"%LOG%\" echo ==== %DATE% %TIME% Bedrock: new machine SID (Sysprep /generalize) ====\r\n");
             if (offline)
             {
                 s.Append("rem One shot: clear the boot trigger first, whatever happens next.\r\n");
@@ -134,9 +134,9 @@ namespace DriveCloner
             s.Append("rem Sysprep restarts / shuts down the PC when it works. Still here = it failed; Windows starts normally, with the old SID.\r\n");
             s.Append("ping -n 6 127.0.0.1 >nul\r\n");
             s.Append("if exist \"%WINDIR%\\System32\\Sysprep\\Panther\\setuperr.log\" type \"%WINDIR%\\System32\\Sysprep\\Panther\\setuperr.log\" >>\"%LOG%\"\r\n");
-            s.Append("> \"%SystemDrive%\\DriveCloner-NewSid-FAILED.txt\" echo Giving this PC a new SID did not work (Sysprep exit %RC%). Details: %LOG%\r\n");
-            s.Append(">>\"%SystemDrive%\\DriveCloner-NewSid-FAILED.txt\" echo The usual cause is a Store app installed for one user only: run New SID again with \"remove the Store apps that block Sysprep\" ticked.\r\n");
-            if (o.ForImaging) s.Append("del /f /q \"%SystemRoot%\\Setup\\Scripts\\DriveCloner-GeneralizeForImaging.flag\" >nul 2>&1\r\n");
+            s.Append("> \"%SystemDrive%\\Bedrock-NewSid-FAILED.txt\" echo Giving this PC a new SID did not work (Sysprep exit %RC%). Details: %LOG%\r\n");
+            s.Append(">>\"%SystemDrive%\\Bedrock-NewSid-FAILED.txt\" echo The usual cause is a Store app installed for one user only: run New SID again with \"remove the Store apps that block Sysprep\" ticked.\r\n");
+            if (o.ForImaging) s.Append("del /f /q \"%SystemRoot%\\Setup\\Scripts\\Bedrock-GeneralizeForImaging.flag\" >nul 2>&1\r\n");
             s.Append("exit /b 0\r\n");
             return s.ToString();
         }
@@ -147,7 +147,7 @@ namespace DriveCloner
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, AnswerName), Answer(o, Arch(root)), new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(dir, ScriptName), Script(o, offline), Encoding.ASCII);
-            try { File.Delete(Path.Combine(root, "DriveCloner-NewSid-FAILED.txt")); } catch (Exception) { }
+            try { File.Delete(Path.Combine(root, "Bedrock-NewSid-FAILED.txt")); } catch (Exception) { }
             string flag = Path.Combine(root, ImagingFlag);
             if (o.ForImaging) File.WriteAllText(flag, "Generalize for imaging, set " + DateTime.Now.ToString("s") + "\r\n");
             else try { File.Delete(flag); } catch (Exception) { }
@@ -166,7 +166,7 @@ namespace DriveCloner
                 {
                     if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
                     string root = d.RootDirectory.FullName;
-                    if (string.Equals(root, self, StringComparison.OrdinalIgnoreCase) || !File.Exists(Path.Combine(root, ImagingFlag))) continue;
+                    if (string.Equals(root, self, StringComparison.OrdinalIgnoreCase) || !Legacy.AnyExists(root, ImagingFlag)) continue;   // or the old app name's flag
                     OfflineLogin.SysprepInfo si = OfflineLogin.ReadSysprep(null, Path.Combine(root, @"Windows\System32\config\SOFTWARE"), null, false);
                     if (si.Read && si.Sysprepped) roots.Add(root);
                 }
@@ -210,7 +210,7 @@ namespace DriveCloner
             string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
             int rc = Proc.Run(cmd, "/c \"" + Path.Combine(root, @"Windows\Setup\Scripts\" + ScriptName) + "\"", job, null, outp);
             job.Log("Sysprep script finished (exit " + rc + ").");
-            string failed = Path.Combine(root, "DriveCloner-NewSid-FAILED.txt");
+            string failed = Path.Combine(root, "Bedrock-NewSid-FAILED.txt");
             if (File.Exists(failed))
                 throw new IOException("Sysprep could not generalize this Windows. " + File.ReadAllText(failed).Replace("\r\n", " "));
         }
@@ -243,7 +243,7 @@ namespace DriveCloner
             if (forImaging)
                 what.Text = "Prepares this Windows to be captured as an image for other PCs (Sysprep /generalize).\r\n\r\n" +
                             (runningWindows ? "It runs NOW and the PC shuts down. " : "On its NEXT start it runs Sysprep and the PC shuts down by itself. ") +
-                            "Then boot the DriveCloner USB: it offers to capture that Windows into a .wim on a network share or USB stick. " +
+                            "Then boot the Bedrock USB: it offers to capture that Windows into a .wim on a network share or USB stick. " +
                             "Don't start that Windows in between, or it runs its first-time setup.";
             what.SetBounds(14, 12, 492, 110);
 
@@ -261,7 +261,7 @@ namespace DriveCloner
             chkApps.Text = "Remove Store apps that are installed for only one user (they make Sysprep fail)";
             chkApps.SetBounds(14, 214, 492, 22);
             Label l3 = new Label();
-            l3.Text = "Only tick this if a first try failed (DriveCloner-NewSid-FAILED.txt on the Windows drive). Those apps can be reinstalled from the Store.";
+            l3.Text = "Only tick this if a first try failed (Bedrock-NewSid-FAILED.txt on the Windows drive). Those apps can be reinstalled from the Store.";
             l3.ForeColor = Theme.Sub; l3.SetBounds(32, 236, 474, 34);
 
             chkSure.Text = forImaging ? "I understand: this Windows is generalized and leaves its domain."

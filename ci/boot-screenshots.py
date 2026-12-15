@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Boot a DriveCloner rescue ISO in QEMU and take real screenshots of it.
+"""Boot a Bedrock rescue ISO in QEMU and take real screenshots of it.
 
 Used by the "boot-test" CI job (and runnable by hand on any Linux box with qemu + OVMF):
 
-    python3 ci/boot-screenshots.py DriveClonerPE.iso shots/ [--bios] [--steps ci/boot-steps.json]
+    python3 ci/boot-screenshots.py BedrockPE.iso shots/ [--bios] [--steps ci/boot-steps.json]
 
 What it does:
   1. Starts QEMU (KVM when /dev/kvm is usable, otherwise plain emulation) with UEFI firmware (OVMF), the ISO

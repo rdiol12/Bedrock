@@ -12,7 +12,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class InstalledUpdate
     {

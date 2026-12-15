@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class SmartAppControl
     {

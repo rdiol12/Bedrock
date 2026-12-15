@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The "All tools" page, "/open:<target>" (Start menu shortcuts), the rescue USB's categorized Start menu, and the
     // "capture the generalized Windows?" offer. See ToolCatalog.cs for the list itself.
@@ -92,7 +92,7 @@ namespace DriveCloner
         // action:<name> runs a handler from LauncherActions.
         public void OpenTarget(string target)
         {
-            if (!TargetAvailable(target)) { Info("That part of DriveCloner is not in this version (" + target + ")."); return; }
+            if (!TargetAvailable(target)) { Info("That part of Bedrock is not in this version (" + target + ")."); return; }
             int c = target.IndexOf(':');
             string kind = target.Substring(0, c), what = target.Substring(c + 1);
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
@@ -136,16 +136,17 @@ namespace DriveCloner
             if (job != null && !job.Finished) return;
             if (MessageBox.Show(this,
                     "The Windows on " + root + " was generalized for imaging and is ready to capture.\r\n\r\n" +
-                    "Capture it into a .wim now? DriveCloner opens \"" + CaptureTitle + "\" with that Windows picked: choose where to " +
+                    "Capture it into a .wim now? Bedrock opens \"" + CaptureTitle + "\" with that Windows picked: choose where to " +
                     "save it (your boot USB, another drive or a network share) and press Capture.",
-                    "DriveCloner - capture the generalized Windows", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    "Bedrock - capture the generalized Windows", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             TabPage p = FindPage(CaptureTitle);
             if (p != null) tabs.SelectedTab = p;
             char letter = char.ToUpperInvariant(root[0]);
             capWant = letter;
             for (int i = 0; i < capFound.Count && i < capTiles.Count; i++)
                 if (capFound[i].Letter == letter) { capTiles[i].Checked = true; capWant = '\0'; }
-            try { File.Delete(Path.Combine(root, NewSid.ImagingFlag)); } catch (Exception) { }   // offer it once
+            foreach (string flag in Legacy.Names(NewSid.ImagingFlag))   // offer it once (also the old app name's flag)
+                try { File.Delete(Path.Combine(root, flag)); } catch (Exception) { }
         }
 
         private void StartGeneralizeForImaging() { StartNewSid(true); }

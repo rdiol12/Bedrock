@@ -10,7 +10,7 @@
 //      rewritten (they carry the SID as text).
 //
 // The new SID keeps the digit count of the old one, so the text form has the same length everywhere.
-// The hives are copied to <drive>\DriveCloner-SidBackup\<time> first, and the change is symmetric: running
+// The hives are copied to <drive>\Bedrock-SidBackup\<time> first, and the change is symmetric: running
 // it again from the new SID back to the old one undoes it ("Undo" in the dialog).
 //
 // Not supported by Microsoft (Sysprep is). Known losses: per-user DPAPI secrets (saved passwords, browser
@@ -25,11 +25,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class SidChanger
     {
-        public const string BackupFolder = "DriveCloner-SidBackup";
+        public const string BackupFolder = "Bedrock-SidBackup";
 
         // ---------------------------------------------------------------- public entry points
 
@@ -43,7 +43,7 @@ namespace DriveCloner
         {
             if (IsRunningWindows(root))
                 return "The SID of the Windows that is running cannot be changed from inside it.\r\n\r\n" +
-                       "Boot the DriveCloner USB, pick this Windows' drive on \"Recovery & Accounts\" and run New Machine SID from there.";
+                       "Boot the Bedrock USB, pick this Windows' drive on \"Recovery & Accounts\" and run New Machine SID from there.";
             if (!File.Exists(Path.Combine(root, @"Windows\System32\config\SAM")))
                 return "No Windows found on " + root + " (Windows\\System32\\config\\SAM is missing).";
             if (IsHibernated(root))
@@ -99,13 +99,19 @@ namespace DriveCloner
             try { SubAuthorities(sid); return true; } catch (ArgumentException) { return false; }
         }
 
-        // The last change recorded in <root>\DriveCloner-SidBackup, as { old SID, new SID }, or null.
+        // The last change recorded in <root>\Bedrock-SidBackup, as { old SID, new SID }, or null.
         public static string[] LastChange(string root)
         {
-            string dir = Path.Combine(root, BackupFolder);
-            if (!Directory.Exists(dir)) return null;
-            string[] subs = Directory.GetDirectories(dir);
-            Array.Sort(subs, StringComparer.OrdinalIgnoreCase);
+            List<string> all = new List<string>();
+            foreach (string name in Legacy.Names(BackupFolder))   // also DriveCloner-SidBackup (the app's old name)
+            {
+                string dir = Path.Combine(root, name);
+                if (Directory.Exists(dir)) all.AddRange(Directory.GetDirectories(dir));
+            }
+            if (all.Count == 0) return null;
+            string[] subs = all.ToArray();
+            // the folders are named by time: oldest first, whichever name they are under
+            Array.Sort(subs, delegate(string a, string b) { return string.Compare(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase); });
             for (int i = subs.Length - 1; i >= 0; i--)
             {
                 string f = Path.Combine(subs[i], "sid.txt");
@@ -137,7 +143,8 @@ namespace DriveCloner
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
             string backup = Path.Combine(Path.Combine(root, BackupFolder), stamp);
             c.Skip = Path.Combine(root, BackupFolder);
-            string logFile = Path.Combine(root, @"Windows\Temp\DriveCloner-ChangeSid-" + stamp + ".log");
+            c.SkipOld = Path.Combine(root, Legacy.Old(BackupFolder));
+            string logFile = Path.Combine(root, @"Windows\Temp\Bedrock-ChangeSid-" + stamp + ".log");
             c.Report.Log = logFile;
             using (c.LogWriter = new StreamWriter(logFile, false, Encoding.UTF8))
             {
@@ -147,7 +154,7 @@ namespace DriveCloner
                 List<string> hives = HiveFiles(root);
                 job.Begin("Backing up the registry to " + backup, 0);
                 Directory.CreateDirectory(backup);
-                File.WriteAllLines(Path.Combine(backup, "sid.txt"), new string[] { oldSid, newSid, "This folder holds the registry as it was before DriveCloner changed the machine SID." });
+                File.WriteAllLines(Path.Combine(backup, "sid.txt"), new string[] { oldSid, newSid, "This folder holds the registry as it was before Bedrock changed the machine SID." });
                 int n = 0;
                 foreach (string hive in hives)
                 {
@@ -221,7 +228,7 @@ namespace DriveCloner
             public readonly byte[] OldW, NewW, OldA, NewA;  // "-21-a-b-c" as UTF-16 and ASCII
             public readonly string OldText, NewText;
             public Report Report;
-            public string Skip;
+            public string Skip, SkipOld;   // the backup folders (new and old app name): never rewritten
             public StreamWriter LogWriter;
             public DateTime LastPhase = DateTime.MinValue;
 
@@ -400,7 +407,7 @@ namespace DriveCloner
                     string n = fd.cFileName;
                     if (n == "." || n == "..") continue;
                     string full = dir + "\\" + n;
-                    if (string.Equals(full, c.Skip, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.Equals(full, c.Skip, StringComparison.OrdinalIgnoreCase) || string.Equals(full, c.SkipOld, StringComparison.OrdinalIgnoreCase)) continue;
                     bool isDir = (fd.dwFileAttributes & 0x10) != 0, isLink = (fd.dwFileAttributes & 0x400) != 0;
                     if (isDir && !isLink) WalkFolder(job, c, full, depth + 1);
                     else FixFileSd(job, c, full);
@@ -628,7 +635,7 @@ namespace DriveCloner
     }
 }
 
-namespace DriveCloner
+namespace Bedrock
 {
     using System.Drawing;
     using System.Windows.Forms;

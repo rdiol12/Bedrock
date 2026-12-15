@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The "All tools" page: everything in ToolCatalog, by category, as Windows 11-style tiles with a search box.
     // The same list (and the same categories) as the rescue USB's Start menu.
@@ -64,7 +64,7 @@ namespace DriveCloner
             base.Dispose(disposing);
         }
 
-        // Re-reads the catalog (DriveCloner's features now, programs on a background thread).
+        // Re-reads the catalog (Bedrock's features now, programs on a background thread).
         public void Reload()
         {
             if (loading) return;
@@ -232,7 +232,7 @@ namespace DriveCloner
             }
             catch (Exception ex)
             {
-                MessageBox.Show(FindForm(), "Could not start " + e.Name + ":\r\n\r\n" + ex.Message, "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(FindForm(), "Could not start " + e.Name + ":\r\n\r\n" + ex.Message, "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
     }

@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed partial class MainForm : Form
     {
@@ -90,7 +90,7 @@ namespace DriveCloner
         private Control[] footer;                                   // the status row under the page (moves with the log)
         private readonly System.Windows.Forms.Timer plugTimer = new System.Windows.Forms.Timer();
         private string lastDriveSignature = "";
-        private const string Title = "DriveCloner";
+        private const string Title = "Bedrock";
         private readonly Button btnVtRefresh = new FluentButton();
         private readonly Button btnVtInstall = new FluentButton();
         private readonly Button btnVtAdd = new FluentButton();
@@ -114,7 +114,7 @@ namespace DriveCloner
         private readonly Button btnRecAttachVm = new FluentButton();
         private readonly Button btnRecDetachImage = new FluentButton();
         private readonly Button btnRecReclaimZeros = new FluentButton();
-        private string recAttachedVhd;   // path of a .vhd/.vhdx DriveCloner attached, so Detach can release it
+        private string recAttachedVhd;   // path of a .vhd/.vhdx Bedrock attached, so Detach can release it
         private readonly Label lblRecUtilmanStatus = new Label();
         private readonly Button btnRecEnableUtilman = new FluentButton();
         private readonly Button btnRecRestoreUtilman = new FluentButton();
@@ -339,7 +339,7 @@ namespace DriveCloner
                 {
                     e.Cancel = true;
                     MessageBox.Show(this, "An operation is still running. Press Cancel and wait for it to stop before closing.",
-                        "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 CloseOpenedBackup();
@@ -368,7 +368,7 @@ namespace DriveCloner
                 RefreshDisks(false);
                 NetMonitor.Start(this);     // live wired / Wi-Fi status for the network button and the Home page
                 AutoLoadDriversIfWinPe();   // in the rescue USB, borrow the booted machine's own drivers automatically
-                CheckBootMenuUpkeep();      // a stale / broken "DriveCloner Rescue" boot-menu entry on this PC?
+                CheckBootMenuUpkeep();      // a stale / broken "Bedrock Rescue" boot-menu entry on this PC?
                 NoteLockedDrives();         // BitLocker-locked drives: say so up front (BitLockerUnlock.cs)
                 LauncherStartup();          // "/open:" from a Start menu shortcut; the rescue USB's Start menu and capture offer
             };
@@ -414,7 +414,7 @@ namespace DriveCloner
 
         private static string LogPath
         {
-            get { return Path.Combine(Ventoy.AppDir, "DriveCloner.log"); }
+            get { return Path.Combine(Ventoy.AppDir, "Bedrock.log"); }
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
@@ -423,7 +423,7 @@ namespace DriveCloner
 
         protected override void WndProc(ref Message m)
         {
-            // Stop Windows from auto-opening an Explorer window / AutoPlay for the disks DriveCloner mounts, while it is the active window.
+            // Stop Windows from auto-opening an Explorer window / AutoPlay for the disks Bedrock mounts, while it is the active window.
             if (WM_QUERYCANCELAUTOPLAY != 0 && m.Msg == WM_QUERYCANCELAUTOPLAY) { m.Result = (IntPtr)1; return; }
             const int WM_DEVICECHANGE = 0x0219;
             if (m.Msg == WM_DEVICECHANGE)
@@ -720,7 +720,7 @@ namespace DriveCloner
             if (now.HostsWindows)
             {
                 Info("That is THIS PC's own running Windows disk. Changing the live system disk from inside Windows is not allowed.\r\n\r\n" +
-                     "Pick the cloned/target drive instead - or, to convert the machine you are running on, do it from the DriveCloner rescue (WinPE) environment.");
+                     "Pick the cloned/target drive instead - or, to convert the machine you are running on, do it from the Bedrock rescue (WinPE) environment.");
                 return null;
             }
             return now;
@@ -731,7 +731,7 @@ namespace DriveCloner
         {
             if (job != null && !job.Finished) { Info("Another operation is still running."); PopulateBootDiskCombo(cbo); return; }
             if (recAttachedVhd != null)
-            { Info("DriveCloner already has an image attached:\r\n" + recAttachedVhd + "\r\n\r\nDetach it (Recovery tab) before attaching another."); PopulateBootDiskCombo(cbo); return; }
+            { Info("Bedrock already has an image attached:\r\n" + recAttachedVhd + "\r\n\r\nDetach it (Recovery tab) before attaching another."); PopulateBootDiskCombo(cbo); return; }
             string path;
             using (OpenFileDialog dlg = Dlg.Open())
             {
@@ -857,7 +857,7 @@ namespace DriveCloner
 
             DialogResult go2 = MessageBox.Show(this,
                 "Disk " + diskNo + " has an EXTENDED/LOGICAL partition, which mbr2gpt cannot convert:\r\n\r\n" + desc +
-                "\r\nDriveCloner can convert it anyway, WITHOUT losing that data, automatically:\r\n" +
+                "\r\nBedrock can convert it anyway, WITHOUT losing that data, automatically:\r\n" +
                 "    1. Copy the above partition(s) to a backup folder you choose" + (totalUsed > 0 ? " (needs ~" + Util.Size(totalUsed) + " free)" : "") + ".\r\n" +
                 "    2. Remove the extra partition(s).  Your boot partition and Windows are left untouched.\r\n" +
                 "    3. Convert the disk to GPT/UEFI with mbr2gpt.\r\n" +
@@ -1141,7 +1141,7 @@ namespace DriveCloner
             int cc = Proc.Run(exe, "/convert /disk:" + diskNo + " /allowFullOS", j, null, co);
             if (cc != 0)
                 throw new IOException("The conversion did not complete (mbr2gpt code " + cc + "):\r\n\r\n" + Proc.Tail(co, 8) +
-                    "\r\n\r\nIf it failed part-way, try again from the DriveCloner rescue (WinPE) environment, where the disk is fully offline.");
+                    "\r\n\r\nIf it failed part-way, try again from the Bedrock rescue (WinPE) environment, where the disk is fully offline.");
         }
 
         // (Re)write Legacy BIOS boot files on an MBR disk so it starts on CSM/Legacy PCs. GPT->MBR is one-way, so not attempted.
@@ -1307,7 +1307,7 @@ namespace DriveCloner
                 vhdx = dlg.FileName;
             }
             if (File.Exists(vhdx) && MessageBox.Show(this, Path.GetFileName(vhdx) + " already exists and will be replaced.",
-                    "DriveCloner", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+                    "Bedrock", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             long sizeMbDefault = 131072;   // 128 GB max; dynamic, so it only uses the image's real size on disk.
 
             // Which image inside the .wim? Ask only when it holds more than one.
@@ -1756,7 +1756,7 @@ namespace DriveCloner
         private void AttachImageTarget()
         {
             if (job != null && !job.Finished) { Info("Another operation is still running."); return; }
-            if (recAttachedVhd != null) { Info("DriveCloner already has an image attached:\r\n" + recAttachedVhd + "\r\n\r\nDetach it before attaching another."); return; }
+            if (recAttachedVhd != null) { Info("Bedrock already has an image attached:\r\n" + recAttachedVhd + "\r\n\r\nDetach it before attaching another."); return; }
             string path;
             using (OpenFileDialog dlg = Dlg.Open())
             {
@@ -1811,7 +1811,7 @@ namespace DriveCloner
         private void AttachVmTarget()
         {
             if (job != null && !job.Finished) { Info("Another operation is still running."); return; }
-            if (recAttachedVhd != null) { Info("DriveCloner already has an image attached:\r\n" + recAttachedVhd + "\r\n\r\nDetach it before attaching another."); return; }
+            if (recAttachedVhd != null) { Info("Bedrock already has an image attached:\r\n" + recAttachedVhd + "\r\n\r\nDetach it before attaching another."); return; }
 
             List<VmInfo> vms;
             try
@@ -1828,8 +1828,8 @@ namespace DriveCloner
             if (vms.Count == 0)
             {
                 Info("No Hyper-V virtual machines were found.\r\n\r\n" +
-                     "If this PC does have VMs, Hyper-V refused to list them - usually because DriveCloner is not running as " +
-                     "administrator, or your account is not in the \"Hyper-V Administrators\" group. Right-click DriveCloner and " +
+                     "If this PC does have VMs, Hyper-V refused to list them - usually because Bedrock is not running as " +
+                     "administrator, or your account is not in the \"Hyper-V Administrators\" group. Right-click Bedrock and " +
                      "\"Run as administrator\", or add your account to that group.\r\n\r\n" +
                      "For a VM from another program (VirtualBox/VMware), use \"Disk Image...\" and pick its .vhdx/.vhd file directly.");
                 return;
@@ -1929,7 +1929,7 @@ namespace DriveCloner
                 "Reclaim unused (all-zero) space inside:\r\n" + path + "\r\n\r\n" +
                 "This deallocates only clusters that contain nothing but zeros - real data is read and left untouched. " +
                 "It can take a while on a large image (it reads the allocated data once). Proceed?",
-                "DriveCloner - Reclaim Zeros", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                "Bedrock - Reclaim Zeros", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
             StartOp(delegate(Job j)
@@ -1962,7 +1962,7 @@ namespace DriveCloner
             return null;
         }
 
-        // Detach a virtual disk. Normally releases the one DriveCloner attached this session; if it attached none
+        // Detach a virtual disk. Normally releases the one Bedrock attached this session; if it attached none
         // (e.g. the app was restarted, or the disk was attached elsewhere), it offers to detach the virtual disk
         // backing the currently selected target - so a VM disk never stays locked and blocking the VM from booting.
         private void DetachImageTarget()
@@ -1976,17 +1976,17 @@ namespace DriveCloner
                 string backing = letter == '\0' ? null : VirtualDiskFileBehind(letter);
                 if (backing == null)
                 {
-                    Info("DriveCloner has not attached an image this session, and the selected target (" +
-                         (root ?? "none") + ") is not a virtual disk DriveCloner can detach.\r\n\r\n" +
+                    Info("Bedrock has not attached an image this session, and the selected target (" +
+                         (root ?? "none") + ") is not a virtual disk Bedrock can detach.\r\n\r\n" +
                          "If a disk is stuck attached, detach it in Disk Management (right-click the disk - Detach VHD).");
                     return;
                 }
                 if (string.Equals(Path.GetPathRoot(Environment.SystemDirectory), root, StringComparison.OrdinalIgnoreCase))
                 { Info("That is the running Windows drive - it will not be detached."); return; }
                 if (MessageBox.Show(this,
-                    "DriveCloner didn't attach anything this session, but " + letter + ":\\ is backed by a virtual disk:\r\n    " +
+                    "Bedrock didn't attach anything this session, but " + letter + ":\\ is backed by a virtual disk:\r\n    " +
                     backing + "\r\n\r\nDetach it now? (Do this before starting the VM that owns it.)",
-                    "DriveCloner - Detach Virtual Disk", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    "Bedrock - Detach Virtual Disk", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                     return;
                 path = backing;
             }
@@ -2033,7 +2033,7 @@ namespace DriveCloner
                 if (here)
                 {
                     NewSid.RunNow(j, opts);
-                    j.Summary = forImaging ? "Sysprep is generalizing this PC; it shuts down when done. Then boot the DriveCloner USB to capture it."
+                    j.Summary = forImaging ? "Sysprep is generalizing this PC; it shuts down when done. Then boot the Bedrock USB to capture it."
                                            : "Sysprep is giving this PC a new SID; it restarts into a short Windows setup.";
                 }
                 else
@@ -2042,12 +2042,12 @@ namespace DriveCloner
                     if (forImaging)
                         j.Summary = "The Windows on " + root + " is generalized on its next start, then the PC shuts down by itself.\r\n\r\n" +
                                     "1. Remove the USB (or pick the internal disk) and start the PC once.\r\n" +
-                                    "2. When it has shut down, boot this USB again: DriveCloner offers to capture it into a .wim.\r\n\r\n" +
-                                    "If Sysprep fails, Windows starts normally and leaves DriveCloner-NewSid-FAILED.txt on its drive.";
+                                    "2. When it has shut down, boot this USB again: Bedrock offers to capture it into a .wim.\r\n\r\n" +
+                                    "If Sysprep fails, Windows starts normally and leaves Bedrock-NewSid-FAILED.txt on its drive.";
                     else
                     j.Summary = "The Windows on " + root + " gets a new SID on its next start: it runs Sysprep, restarts, and goes through a short " +
                                 "Windows setup before the sign-in screen.\r\n\r\nIf it fails, Windows starts normally and leaves " +
-                                "DriveCloner-NewSid-FAILED.txt on its drive (log: Windows\\Temp\\DriveCloner-NewSid.log).";
+                                "Bedrock-NewSid-FAILED.txt on its drive (log: Windows\\Temp\\Bedrock-NewSid.log).";
                 }
             });
         }
@@ -2088,7 +2088,7 @@ namespace DriveCloner
             if (string.Equals(root, Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase))
             {
                 if (MessageBox.Show(this, "You selected the currently running Windows drive (" + root + "). Usually Utilman replacement is performed on an offline/target drive. Continue anyway?",
-                    "DriveCloner - Utilman Recovery", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                    "Bedrock - Utilman Recovery", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             }
             StartOp(delegate(Job j)
             {
@@ -2160,7 +2160,7 @@ namespace DriveCloner
                 int recovered = wordlist != null ? CrackAndLog(j, hashes, wordlist) : -1;
                 if (wordlist != null) Hashcat.Suggest(j, pwdump, wordlist);
                 j.Summary = "Extracted " + hashes.Count + " account hash(es) from " + root + "." +
-                    (recovered >= 0 ? " " + recovered + " weak password(s) recovered - see the log." : " Check the log below (or DriveCloner.log) to copy them.");
+                    (recovered >= 0 ? " " + recovered + " weak password(s) recovered - see the log." : " Check the log below (or Bedrock.log) to copy them.");
             });
         }
 
@@ -2348,7 +2348,7 @@ namespace DriveCloner
             string tempVhd = null;   // temporary mountable copy for a raw/sparse image
             string attachPath;
 
-            // diskpart cannot attach a VHD that is sparse, NTFS-compressed or encrypted. DriveCloner saves
+            // diskpart cannot attach a VHD that is sparse, NTFS-compressed or encrypted. Bedrock saves
             // its .vhd backups SPARSE, so those cannot be mounted in place - we copy them to a plain file
             // (space permitting). We NEVER modify the original backup to make it mountable.
             bool mountableInPlace = false;
@@ -2458,7 +2458,7 @@ namespace DriveCloner
                 job.Log("=== Offline SAM NTLM Hashes (" + Path.GetFileName(imagePath) + ") ===");
                 foreach (string line in hashes) job.Log("  " + line);
                 job.Summary = "Extracted " + hashes.Count + " account hash(es) from " + Path.GetFileName(imagePath) +
-                    ". See the log below (or DriveCloner.log). The image was detached and the temporary copy removed.";
+                    ". See the log below (or Bedrock.log). The image was detached and the temporary copy removed.";
             }
             finally
             {
@@ -2617,8 +2617,8 @@ namespace DriveCloner
             string exe = FindChntpw();
             if (exe == null)
             {
-                Info("chntpw.exe was not found. Put the Windows build of chntpw.exe next to DriveCloner.exe (or on PATH) - it ships with " +
-                     "Hiren's BootCD PE and the chntpw project - then try again. (Offline group promotion is done by chntpw, not DriveCloner, " +
+                Info("chntpw.exe was not found. Put the Windows build of chntpw.exe next to Bedrock.exe (or on PATH) - it ships with " +
+                     "Hiren's BootCD PE and the chntpw project - then try again. (Offline group promotion is done by chntpw, not Bedrock, " +
                      "because that edit must be exactly right.)");
                 return;
             }
@@ -2811,7 +2811,7 @@ namespace DriveCloner
             string username = selected.Username;
 
             if (MessageBox.Show(this, "Reset the password for '" + username + "'" + (offline ? " on the offline Windows at " + root : " on this PC") + "?",
-                "DriveCloner - Password Reset", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                "Bedrock - Password Reset", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
             txtRecNewPass.Text = "";
             if (offline)
@@ -2871,7 +2871,7 @@ namespace DriveCloner
                     "It then appears on the login screen, and you sign in with the name and password you set here. It is not " +
                     "listed in Audit until after that first boot.\r\n\r\n" +
                     "For a VM: finish here, press Detach, then start the VM.",
-                    "DriveCloner - Create Offline User", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    "Bedrock - Create Offline User", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                     return;
 
                 string offUser = username, offPass = password; bool offAdmin = makeAdmin;
@@ -2901,7 +2901,7 @@ namespace DriveCloner
 
             if (MessageBox.Show(this,
                 "Create local user '" + username + "'" + adminDesc + " " + pwDesc + " on this PC?",
-                "DriveCloner - Create Local User", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                "Bedrock - Create Local User", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
             txtRecNewUser.Text = "";
@@ -2942,7 +2942,7 @@ namespace DriveCloner
 
             if (MessageBox.Show(this,
                 "Rename local user '" + oldUsername + "' to '" + newUsername + "'" + (offline ? " on the offline Windows at " + root : " on this PC") + "?",
-                "DriveCloner - Rename Local User", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                "Bedrock - Rename Local User", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
             txtRecNewUser.Text = "";
@@ -2988,7 +2988,7 @@ namespace DriveCloner
                     "This removes the account from that Windows's account database (SAM) immediately and cannot be undone. The SAM " +
                     "is backed up first (SAM.<time>.bak next to the hive). Its profile folder under Users is left on disk.\r\n\r\n" +
                     "For a VM: finish here, press Detach, then start the VM.",
-                    "DriveCloner - Delete Offline User", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    "Bedrock - Delete Offline User", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                     return;
                 string offUser = username;
                 StartOp(delegate(Job j)
@@ -3006,7 +3006,7 @@ namespace DriveCloner
                 "This cannot be undone. The account and its password are removed immediately. Its profile folder " +
                 "under C:\\Users is left on disk - delete that separately if you also want the account's files gone.\r\n\r\n" +
                 "Do not delete the account you are currently signed in with, or the only remaining administrator.",
-                "DriveCloner - Delete Local User", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                "Bedrock - Delete Local User", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
             StartOp(delegate(Job j)
@@ -3117,12 +3117,12 @@ namespace DriveCloner
 
             // No-USB rescue: start the rescue environment from THIS PC's own boot menu.
             Button btnBootMenuAdd = new FluentButton();
-            btnBootMenuAdd.Text = "Add DriveCloner to this PC's boot menu";
+            btnBootMenuAdd.Text = "Add Bedrock to this PC's boot menu";
             btnBootMenuAdd.SetBounds(12, 187, 290, 24);
             btnBootMenuAdd.Click += delegate { AddToBootMenu(); };
 
             Button btnBootMenuRemove = new FluentButton();
-            btnBootMenuRemove.Text = "Remove DriveCloner from boot menu";
+            btnBootMenuRemove.Text = "Remove Bedrock from boot menu";
             btnBootMenuRemove.SetBounds(310, 187, 262, 24);
             btnBootMenuRemove.Click += delegate { RemoveFromBootMenu(); };
 
@@ -3342,7 +3342,7 @@ namespace DriveCloner
                     j.Summary = total + " network driver(s) loaded, but " + status + ".\r\n\r\n" +
                                 "- Check the Ethernet cable is plugged in and the port's link light is on.\r\n" +
                                 "- If this PC's network card still has no driver, put its .inf driver in a \"net-drivers\" folder next to " +
-                                "DriveCloner.exe and rebuild the rescue ISO (or attach a disk with an installed Windows from this PC).\r\n" +
+                                "Bedrock.exe and rebuild the rescue ISO (or attach a disk with an installed Windows from this PC).\r\n" +
                                 "- A USB-Ethernet adapter or phone USB tethering also works.";
             }
         }
@@ -3395,7 +3395,7 @@ namespace DriveCloner
                 if (NetworkIsUp(out st)) { AppendLog("Rescue mode: " + st + "."); return; }
                 AppendLog("Rescue mode: no installed Windows was found on the disks to borrow drivers from, and no bundled " +
                           "\"net-drivers\" folder is in the ISO. If the network card is missing, use \"Load this PC's drivers now\" " +
-                          "after attaching a disk, or put its driver in net-drivers next to DriveCloner.exe and rebuild the ISO.");
+                          "after attaching a disk, or put its driver in net-drivers next to Bedrock.exe and rebuild the ISO.");
                 return;
             }
             AppendLog(stores.Count > 0
@@ -3412,21 +3412,21 @@ namespace DriveCloner
                 if (MessageBox.Show(this,
                     "This is meant for the rescue (WinPE) USB - it loads an installed Windows's drivers into the CURRENT environment.\r\n\r\n" +
                     "You appear to be on a normal Windows, where that would add another disk's drivers to this running system. Continue anyway?",
-                    "DriveCloner - Load drivers", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                    "Bedrock - Load drivers", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             }
             List<string> stores = WindowsDriverStores();
             if (stores.Count == 0)
             {
                 if (BundledNetDriverDir() != null) { StartLoadNetworkDrivers(stores); return; }   // bundled net-drivers only
                 Info("No installed Windows was found on the attached disks to take drivers from, and there is no " +
-                     "\"net-drivers\" folder next to DriveCloner.exe.");
+                     "\"net-drivers\" folder next to Bedrock.exe.");
                 return;
             }
             DialogResult r = MessageBox.Show(this,
                 "Load only the NETWORK drivers (WiFi + Ethernet) from this PC's installed Windows?\r\n\r\n" +
                 "Yes  =  network drivers only - fast, and usually all WinPE needs (storage drivers are built in).\r\n" +
                 "No   =  ALL of this PC's drivers - slower, use only if a disk/controller isn't showing up.",
-                "DriveCloner - Load drivers", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                "Bedrock - Load drivers", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) return;
             if (r == DialogResult.Yes) StartLoadNetworkDrivers(stores);
             else StartLoadDrivers(stores);
@@ -3465,14 +3465,14 @@ namespace DriveCloner
                 if (MessageBox.Show(this,
                     "Building the rescue ISO needs the Windows ADK + WinPE add-on (a one-time download of a couple of GB, installed silently). " +
                     "Download and install it now, then build the ISO?",
-                    "DriveCloner - Build rescue ISO", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    "Bedrock - Build rescue ISO", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             }
             string outIso;
             using (SaveFileDialog dlg = Dlg.Save())
             {
-                dlg.Title = "Save the DriveCloner rescue ISO as";
+                dlg.Title = "Save the Bedrock rescue ISO as";
                 dlg.Filter = "Bootable ISO (*.iso)|*.iso";
-                dlg.FileName = "DriveClonerPE.iso";
+                dlg.FileName = "BedrockPE.iso";
                 try { dlg.InitialDirectory = Path.GetDirectoryName(exe); } catch (Exception) { }
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 outIso = dlg.FileName;
@@ -3481,29 +3481,29 @@ namespace DriveCloner
                 "Also capture THIS PC's network drivers (WiFi + Ethernet) and bake them into the ISO?\r\n\r\n" +
                 "This is small (tens of MB) and lets the rescue USB use this PC's network card - especially WiFi, which WinPE has no driver for. " +
                 "Storage/disk drivers are already built into WinPE, so they are NOT captured; that keeps the ISO small and fast to boot.",
-                "DriveCloner - Build rescue ISO", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+                "Bedrock - Build rescue ISO", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
             bool wifi = MessageBox.Show(this,
                 "Add EXPERIMENTAL WiFi support to the rescue environment?\r\n\r\n" +
                 "WinPE has no WiFi by default. This copies this PC's WLAN files + WiFi driver so the app's \"Connect to WiFi\" button " +
                 "can try to join a network (you pick the network and type the password when booted).\r\n\r\n" +
                 "It is hardware-dependent and may not work on every machine - wired Ethernet or USB tethering is always reliable. Add it anyway?",
-                "DriveCloner - Build rescue ISO (experimental WiFi)", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+                "Bedrock - Build rescue ISO (experimental WiFi)", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
             if (wifi) incl = true;   // WiFi needs this PC's NIC driver captured too
             string workRoot = PickWorkRoot();
             if (workRoot == null) { Info("Building WinPE needs a drive with at least ~3 GB free (plus room for the ADK on C:)."); return; }
 
             // WiFi works on every PC only if the WiFi stack matches the RESCUE's own build (the ADK's WinPE, 24H2 /
             // build 26100) - not the build of whichever PC builds the ISO. The source is the WinRE inside a Windows 11
-            // 24H2 installation ISO; it is extracted once and kept next to DriveCloner.exe for all later builds.
+            // 24H2 installation ISO; it is extracted once and kept next to Bedrock.exe for all later builds.
             string wifiIso = null;
             if (wifi && !File.Exists(WinPeBuilder.AppWinRePath))
             {
                 if (MessageBox.Show(this,
                     "For WiFi to work on EVERY PC, the rescue needs WiFi files of its own Windows build (Windows 11 24H2).\r\n\r\n" +
                     "Pick a Windows 11 24H2 installation ISO (from microsoft.com/software-download/windows11, or the Media Creation Tool). " +
-                    "DriveCloner takes the WiFi-capable recovery image (WinRE) out of it once and keeps it in a \"WinRE\" folder next to the app.\r\n\r\n" +
+                    "Bedrock takes the WiFi-capable recovery image (WinRE) out of it once and keeps it in a \"WinRE\" folder next to the app.\r\n\r\n" +
                     "Pick the ISO now?  (No = build anyway with this PC's WiFi files, which usually do NOT load)",
-                    "DriveCloner - WiFi source", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    "Bedrock - WiFi source", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     using (OpenFileDialog d = Dlg.Open())
                     {
@@ -3519,7 +3519,7 @@ namespace DriveCloner
                 j.Begin("Building rescue ISO", 0);
                 if (wifiIso != null)
                 {
-                    try { WinPeBuilder.ExtractWinReFromIso(j, wifiIso, WinPeBuilder.AppWinRePath, Path.Combine(workRoot, "DriveClonerPE")); }
+                    try { WinPeBuilder.ExtractWinReFromIso(j, wifiIso, WinPeBuilder.AppWinRePath, Path.Combine(workRoot, "BedrockPE")); }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception ex) { j.Log("Could not take WinRE from the ISO (" + ex.Message.Split('\r')[0] + ") - continuing with the other WiFi sources."); }
                 }
@@ -3528,7 +3528,7 @@ namespace DriveCloner
                 if (Directory.Exists(manual)) driversDir = manual;
                 if (incl)
                 {
-                    string cap = Path.Combine(workRoot, "DriveClonerPE", "captured-drivers");
+                    string cap = Path.Combine(workRoot, "BedrockPE", "captured-drivers");
                     try { if (Directory.Exists(cap)) Directory.Delete(cap, true); } catch (Exception) { }
                     Directory.CreateDirectory(cap);
                     j.Log("Capturing this PC's NETWORK drivers only (WiFi + Ethernet) - storage drivers are already built into WinPE...");
@@ -3562,7 +3562,7 @@ namespace DriveCloner
                     else j.Log("No capturable network drivers were found (exit " + rc + ") - WinPE's built-in drivers will be used.");
                 }
                 WinPeBuilder.Build(j, exe, driversDir, outIso, workRoot, wifi);
-                j.Summary = "Rescue ISO built:\r\n" + outIso + "\r\n\r\nAdd it to your Ventoy USB (step 2) and boot it - DriveCloner " +
+                j.Summary = "Rescue ISO built:\r\n" + outIso + "\r\n\r\nAdd it to your Ventoy USB (step 2) and boot it - Bedrock " +
                             "starts automatically and, on another machine, auto-loads that machine's drivers." +
                             (wifi ? "\r\n\r\nExperimental WiFi was added: in the rescue app use \"Connect to WiFi\". If it can't start, use a cable or USB tether." : "") +
                             (RemoteSettings.Load(RemoteAccess.FolderFor(exe)).Enabled
@@ -3582,7 +3582,7 @@ namespace DriveCloner
             string root;
             using (FolderBrowserDialog fb = new FolderBrowserDialog())
             {
-                fb.Description = "Choose the DriverPacks folder (put it next to DriveCloner.exe, next to your images, or in the root of the IMAGES drive). " +
+                fb.Description = "Choose the DriverPacks folder (put it next to Bedrock.exe, next to your images, or in the root of the IMAGES drive). " +
                                  "A subfolder \"" + DriverPacks.Safe(make) + "\\" + DriverPacks.Safe(model) + "\" is created in it.";
                 fb.ShowNewFolderButton = true;
                 try { Directory.CreateDirectory(DriverPacks.LocalRoot); fb.SelectedPath = DriverPacks.LocalRoot; } catch (Exception) { }
@@ -3601,7 +3601,7 @@ namespace DriveCloner
                 if (rc != 0) throw new IOException("dism /export-driver failed (exit " + rc + "): " + Proc.Tail(o, 6));
                 j.Summary = "The driver pack for \"" + make + " " + model + "\" was saved to\r\n" + dest + "\r\n\r\n" +
                             "With \"Deployment settings\" switched on, a Restore that runs ON a PC of this model injects it automatically. " +
-                            "Keep the DriverPacks folder next to DriveCloner.exe, next to the images, or in the root of any drive.";
+                            "Keep the DriverPacks folder next to Bedrock.exe, next to the images, or in the root of any drive.";
             });
         }
 
@@ -3612,7 +3612,7 @@ namespace DriveCloner
             {
                 dlg.Title = "Inventory file - this PC is ADDED as a new row if the file exists";
                 dlg.Filter = "CSV (*.csv)|*.csv";
-                dlg.FileName = "DriveCloner-inventory.csv";
+                dlg.FileName = "Bedrock-inventory.csv";
                 dlg.OverwritePrompt = false;
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 csv = dlg.FileName;
@@ -3652,13 +3652,13 @@ namespace DriveCloner
             ShowBitLockerUnlock(null);
         }
 
-        // Puts a "DriveCloner Rescue" entry into this PC's own Windows boot menu (see BootMenu). One-time setup, removable.
+        // Puts a "Bedrock Rescue" entry into this PC's own Windows boot menu (see BootMenu). One-time setup, removable.
         private void AddToBootMenu()
         {
             if (job != null && !job.Finished) { Info("Another operation is still running."); return; }
             if (WinPeBuilder.IsWinPe())
             {
-                Info("You are already inside the DriveCloner rescue environment. Add the boot-menu entry from the PC's normal Windows.");
+                Info("You are already inside the Bedrock rescue environment. Add the boot-menu entry from the PC's normal Windows.");
                 return;
             }
 
@@ -3669,8 +3669,8 @@ namespace DriveCloner
                 DialogResult r = MessageBox.Show(this,
                     "Use the rescue image from the last \"Build rescue ISO\"?\r\n\r\n" + source + "\r\n(built " +
                     File.GetLastWriteTime(source).ToString("g") + ")\r\n\r\n" +
-                    "Yes - use it.\r\nNo - let me pick a DriveClonerPE.iso (or a boot.wim) myself.",
-                    "DriveCloner - Add to boot menu", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                    "Yes - use it.\r\nNo - let me pick a BedrockPE.iso (or a boot.wim) myself.",
+                    "Bedrock - Add to boot menu", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (r == DialogResult.Cancel) return;
                 if (r == DialogResult.No) source = null;
             }
@@ -3678,7 +3678,7 @@ namespace DriveCloner
             {
                 using (OpenFileDialog dlg = Dlg.Open())
                 {
-                    dlg.Title = "Pick the DriveCloner rescue ISO (DriveClonerPE.iso) or its boot.wim";
+                    dlg.Title = "Pick the Bedrock rescue ISO (BedrockPE.iso) or its boot.wim";
                     dlg.Filter = "Rescue ISO or boot.wim (*.iso;*.wim)|*.iso;*.wim|All files (*.*)|*.*";
                     try { dlg.InitialDirectory = Path.GetDirectoryName(Application.ExecutablePath); } catch (Exception) { }
                     if (dlg.ShowDialog(this) != DialogResult.OK)
@@ -3700,16 +3700,16 @@ namespace DriveCloner
             HashSet<char> encrypted = BootMenu.EncryptedDrives();
             string why;
             string root = BootMenu.PickTargetDrive(need, encrypted, out why);
-            if (root == null) { Info("DriveCloner cannot be added to this PC's boot menu:\r\n\r\n" + why); return; }
+            if (root == null) { Info("Bedrock cannot be added to this PC's boot menu:\r\n\r\n" + why); return; }
             string folder = Path.Combine(root, BootMenu.FolderName);
             char sysLetter = char.ToUpperInvariant(Environment.SystemDirectory[0]);
 
             string msg =
                 "Add \"" + BootMenu.Description + "\" to this PC's startup menu?\r\n\r\n" +
-                "  - The rescue image is copied to " + folder + " (about " + Util.Size(need / 2) + ") and the current DriveCloner is put into it.\r\n" +
+                "  - The rescue image is copied to " + folder + " (about " + Util.Size(need / 2) + ") and the current Bedrock is put into it.\r\n" +
                 "  - A new entry is added to the Windows Boot Manager menu. Windows stays the default; the menu waits a few seconds at startup.\r\n" +
                 "  - Picking the entry loads the rescue environment into memory from this disk - no USB needed.\r\n" +
-                "  - \"Remove DriveCloner from boot menu\" undoes all of it.\r\n\r\n" +
+                "  - \"Remove Bedrock from boot menu\" undoes all of it.\r\n\r\n" +
                 (encrypted.Count > 0
                     ? "BITLOCKER: this PC has an encrypted drive" + (encrypted.Contains(sysLetter) ? " (the Windows drive " + sysLetter + ":)" : "") +
                       ". Changing the boot menu can make Windows ask for the BitLocker RECOVERY KEY at the next start - make sure you have it " +
@@ -3717,7 +3717,7 @@ namespace DriveCloner
                       "locked: it can be imaged or cloned sector-by-sector, but its files cannot be read.\r\n\r\n"
                     : "") +
                 "Continue?";
-            if (MessageBox.Show(this, msg, "DriveCloner - Add to boot menu", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+            if (MessageBox.Show(this, msg, "Bedrock - Add to boot menu", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
 
             string exe = Application.ExecutablePath;
             StartOp(delegate(Job j)
@@ -3760,11 +3760,11 @@ namespace DriveCloner
                     j.Summary =
                         "\"" + BootMenu.Description + "\" is now in this PC's boot menu.\r\n\r\n" +
                         "TO USE IT: choose Restart (not Shut down). When the \"Choose an operating system\" menu appears, pick \"" +
-                        BootMenu.Description + "\". The rescue environment loads into memory (a minute or so) and DriveCloner starts by itself.\r\n" +
+                        BootMenu.Description + "\". The rescue environment loads into memory (a minute or so) and Bedrock starts by itself.\r\n" +
                         "If the menu does not appear: hold Shift while clicking Restart -> \"Use another operating system\".\r\n\r\n" +
-                        "To get back to Windows: close DriveCloner and type  wpeutil reboot  (or just power off and on).\r\n\r\n" +
-                        "After you update DriveCloner, press \"Add DriveCloner to this PC's boot menu\" again - it refreshes the copy inside the rescue image.\r\n" +
-                        "To undo everything: \"Remove DriveCloner from boot menu\".\r\n\r\nFiles: " + folder;
+                        "To get back to Windows: close Bedrock and type  wpeutil reboot  (or just power off and on).\r\n\r\n" +
+                        "After you update Bedrock, press \"Add Bedrock to this PC's boot menu\" again - it refreshes the copy inside the rescue image.\r\n" +
+                        "To undo everything: \"Remove Bedrock from boot menu\".\r\n\r\nFiles: " + folder;
                 }
                 finally
                 {
@@ -3777,8 +3777,8 @@ namespace DriveCloner
             });
         }
 
-        // At startup (normal Windows only): look at this PC's "DriveCloner Rescue" boot-menu entry in the background and
-        // offer to refresh it when it holds an older DriveCloner, or to repair / remove it when its files are gone.
+        // At startup (normal Windows only): look at this PC's "Bedrock Rescue" boot-menu entry in the background and
+        // offer to refresh it when it holds an older Bedrock, or to repair / remove it when its files are gone.
         private void CheckBootMenuUpkeep()
         {
             if (WinPeBuilder.IsWinPe()) return;
@@ -3794,17 +3794,17 @@ namespace DriveCloner
                     {
                         try
                         {
-                            AppendLog(issue + " (Boot USB tab: \"Add DriveCloner to this PC's boot menu\" refreshes it, \"Remove...\" removes it.)");
+                            AppendLog(issue + " (Boot USB tab: \"Add Bedrock to this PC's boot menu\" refreshes it, \"Remove...\" removes it.)");
                             if (job != null) return;   // something is already running (never interrupt it with a question)
                             if (broken)
                             {
                                 DialogResult r = MessageBox.Show(this, issue + "\r\n\r\nYes - set it up again now.\r\nNo - remove the entry from the boot menu.\r\nCancel - leave it.",
-                                    "DriveCloner - boot menu entry", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+                                    "Bedrock - boot menu entry", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
                                 if (r == DialogResult.Yes) AddToBootMenu();
                                 else if (r == DialogResult.No) RemoveFromBootMenu();
                             }
                             else if (MessageBox.Show(this, issue + "\r\n\r\nRefresh it now, so the rescue environment has this version's features and fixes?",
-                                         "DriveCloner - boot menu entry", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                                         "Bedrock - boot menu entry", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                                 AddToBootMenu();
                         }
                         catch (Exception) { }
@@ -3820,11 +3820,11 @@ namespace DriveCloner
         {
             if (job != null && !job.Finished) { Info("Another operation is still running."); return; }
             if (WinPeBuilder.IsWinPe()) { Info("Remove the boot-menu entry from the PC's normal Windows, not from the rescue environment."); return; }
-            if (!BootMenu.Installed() && BootMenu.Find() == null) { Info("DriveCloner is not in this PC's boot menu - there is nothing to remove."); return; }
+            if (!BootMenu.Installed() && BootMenu.Find() == null) { Info("Bedrock is not in this PC's boot menu - there is nothing to remove."); return; }
             if (MessageBox.Show(this,
                     "Remove \"" + BootMenu.Description + "\" from this PC's boot menu and delete its files?\r\n\r\n" +
                     "Windows itself is not touched. You can add it again at any time.",
-                    "DriveCloner - Remove from boot menu", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                    "Bedrock - Remove from boot menu", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             StartOp(delegate(Job j)
             {
                 j.ShowBytes = false;
@@ -3903,7 +3903,7 @@ namespace DriveCloner
             Label lblVmCpName = new Label();
             lblVmCpName.Text = "name:";
             lblVmCpName.SetBounds(146, 116, 40, 18);
-            txtVmCheckpointName.SetBounds(188, 112, 160, 23);   // blank = auto name "Before Sysprep (DriveCloner) <date>"
+            txtVmCheckpointName.SetBounds(188, 112, 160, 23);   // blank = auto name "Before Sysprep (Bedrock) <date>"
 
             chkVmFixApps.Text = "Fix Sysprep-blocking Store apps automatically (needed to generalize)";
             chkVmFixApps.Checked = true;
@@ -4116,7 +4116,7 @@ namespace DriveCloner
             if (txtVmOut.Text.Trim() == vmOutSuggested) vmOutSuggested = path;
             txtVmOut.Text = path;
             if (!EnsureFolder(path)) return;
-            if (File.Exists(path) && MessageBox.Show(this, Path.GetFileName(path) + " already exists and will be replaced.", "DriveCloner",
+            if (File.Exists(path) && MessageBox.Show(this, Path.GetFileName(path) + " already exists and will be replaced.", "Bedrock",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
 
             string user = txtVmUser.Text.Trim(), password = txtVmPass.Text;
@@ -4129,11 +4129,11 @@ namespace DriveCloner
                     "sysprepped, Sysprep is skipped and it is just saved as-is.\r\n\r\n" +
                     (checkpoint ? "A checkpoint is taken first (only if Sysprep actually runs), so you can put the VM back as it was."
                                 : "No checkpoint is taken - if Sysprep runs, that cannot be undone.") +
-                    "\r\n\r\nWith a VM admin user + password, DriveCloner signs in and runs Sysprep. Leave them BLANK and it instead sets the " +
+                    "\r\n\r\nWith a VM admin user + password, Bedrock signs in and runs Sysprep. Leave them BLANK and it instead sets the " +
                     "VM to auto-logon and Sysprep ITSELF at boot (works best when the account is the built-in Administrator). " +
                     "Either way it is skipped if the VM is already generalized." +
                     "\r\n\r\nContinue?";
-                if (MessageBox.Show(this, msg, "DriveCloner - Sysprep", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                if (MessageBox.Show(this, msg, "Bedrock - Sysprep", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             }
             else if (hv)
             {
@@ -4489,7 +4489,7 @@ namespace DriveCloner
                     // Use the name the user typed; if they left it blank, fall back to the auto name.
                     checkpointName = !string.IsNullOrEmpty(checkpointNameInput)
                         ? checkpointNameInput
-                        : "Before Sysprep (DriveCloner) " + DateTime.Now.ToString("yyyy-MM-dd HH.mm", CultureInfo.InvariantCulture);
+                        : "Before Sysprep (Bedrock) " + DateTime.Now.ToString("yyyy-MM-dd HH.mm", CultureInfo.InvariantCulture);
                     HyperV.Checkpoint(vm, checkpointName);
                     job.Log("Checkpoint \"" + checkpointName + "\" taken - apply it in Hyper-V Manager to put the VM back as it was.");
                 }
@@ -4502,7 +4502,7 @@ namespace DriveCloner
                     // The VM must be fully OFF to edit its disk safely and to auto-logon cleanly.
                     if (!VmStateIsOff(HyperV.State(vm)))
                         throw new IOException("To Sysprep VM \"" + vm + "\" without a password, it must be fully SHUT DOWN first " +
-                            "(a Saved/Paused/Running VM can't be prepared safely). Shut it down, or type the admin password so DriveCloner can sign in.");
+                            "(a Saved/Paused/Running VM can't be prepared safely). Shut it down, or type the admin password so Bedrock can sign in.");
 
                     job.Begin("Preparing the VM to Sysprep itself", 0);
                     job.Log("No VM password given - setting auto-logon (" + autoUser + ") + a one-time Sysprep task on the VM's disk...");
@@ -4536,7 +4536,7 @@ namespace DriveCloner
                     }
                     if (!cleaned)
                         throw new IOException("Sysprep ran, but the temporary auto-logon + one-time Sysprep task could NOT be removed from the VM. " +
-                            "Do NOT deploy this image - open the VM and delete the RunOnce value \"!DriveClonerSysprep\" and the Winlogon " +
+                            "Do NOT deploy this image - open the VM and delete the RunOnce value \"!BedrockSysprep\" and the Winlogon " +
                             "AutoAdminLogon/DefaultPassword values, or it will auto-logon and re-Sysprep. Then capture again.");
 
                     bool? gen = null;
@@ -4764,7 +4764,7 @@ namespace DriveCloner
                 want = job.AskYesNo("Create verification checksum?",
                     "The image was saved to:\r\n" + wimPath + "\r\n\r\n" +
                     "Create a .sha256 verification checksum now?\r\n" +
-                    "It re-reads the whole file (can take a few minutes) and lets DriveCloner detect later corruption and " +
+                    "It re-reads the whole file (can take a few minutes) and lets Bedrock detect later corruption and " +
                     "check a copy is complete before a restore.\r\n\r\n" +
                     "OK = create it        Cancel = skip\r\n" +
                     "(The image is already saved and fully restorable either way - the restore does not need this file.)");
@@ -5819,7 +5819,7 @@ namespace DriveCloner
             {
                 using (FolderBrowserDialog fb = new FolderBrowserDialog())
                 {
-                    fb.Description = "Choose the vault folder - an existing DriveCloner vault, or where to create a new one";
+                    fb.Description = "Choose the vault folder - an existing Bedrock vault, or where to create a new one";
                     fb.ShowNewFolderButton = true;
                     if (fb.ShowDialog(this) != DialogResult.OK) return;
                     string pickedVault = fb.SelectedPath;
@@ -6003,7 +6003,7 @@ namespace DriveCloner
                     if (used > 0 && free < used / 3)
                     {
                         if (MessageBox.Show(this, "Drive " + volume.Letter + ": holds " + Util.Size(used) + " but drive " + letter + ": has only " +
-                            Util.Size(free) + " free. The .wim is compressed, but that is probably not enough room. Try anyway?", "DriveCloner",
+                            Util.Size(free) + " free. The .wim is compressed, but that is probably not enough room. Try anyway?", "Bedrock",
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     }
                 }
@@ -6021,7 +6021,7 @@ namespace DriveCloner
                     "Yes - ADD this backup to it as a new image (incremental: only files that changed take extra space, and every " +
                     "earlier image in the file stays restorable).\r\n" +
                     "No - REPLACE the file with this backup.",
-                    "DriveCloner", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                    "Bedrock", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (ex == DialogResult.Cancel) return;
                 append = ex == DialogResult.Yes;
             }
@@ -6079,7 +6079,7 @@ namespace DriveCloner
                     long free = new DriveInfo(letter + ":\\").AvailableFreeSpace;
                     if (used > 0 && free < used &&
                         MessageBox.Show(this, "The partitions hold up to " + Util.Size(used) + " but drive " + letter + ": has " + Util.Size(free) +
-                            " free. Files already copied there earlier do not count twice. Start anyway?", "DriveCloner",
+                            " free. Files already copied there earlier do not count twice. Start anyway?", "Bedrock",
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 }
                 catch (Exception) { }
@@ -6438,7 +6438,7 @@ namespace DriveCloner
                     if (!mounted)
                     {
                         job.Log("Could not mount the .wim to check it (DISM " + rc + "): " + Proc.Tail(o, 2));
-                        // Fallback without mounting: the image's own description (inside every .wim). DriveCloner names
+                        // Fallback without mounting: the image's own description (inside every .wim). Bedrock names
                         // images "<name>, generalized, <date>" when it captures a sysprepped Windows.
                         OfflineLogin.SysprepInfo hint = WimNameHint(path);
                         if (hint != null) job.Log("Deployment state from the image's description: " + hint.Summary.Replace("\r\n", "  "));
@@ -6630,10 +6630,10 @@ namespace DriveCloner
                     catch (Exception ex) { Info("7-Zip could not be started: " + ex.Message); return; }
                 }
                 Info("Windows cannot open a raw .img backup by itself. Put 7-Zip (free, 7zFM.exe) in a \"7-Zip\" folder next to " +
-                     "DriveCloner.exe or in \\Tools\\7-Zip on the USB, and this button opens the image in it. Or restore it onto a spare drive.");
+                     "Bedrock.exe or in \\Tools\\7-Zip on the USB, and this button opens the image in it. Or restore it onto a spare drive.");
                 return;
             }
-            // .vhd (DriveCloner's own fixed ones, and dynamic ones) and Hyper-V .vhdx: opened through a child disk of the same kind
+            // .vhd (Bedrock's own fixed ones, and dynamic ones) and Hyper-V .vhdx: opened through a child disk of the same kind
             string child = Path.Combine(OpenedFolder, "open-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ext);
             StartOp(delegate(Job j) { OpenVhdWork(j, path, child); });
         }
@@ -6822,7 +6822,7 @@ namespace DriveCloner
             if (!readable)
             {
                 Info("There is no check file (" + Path.GetFileName(BackupCheck.PathFor(path)) + ") next to this backup, so it cannot be " +
-                     "checked on its own. Backups made with this version of DriveCloner always get one - keep it next to the backup.");
+                     "checked on its own. Backups made with this version of Bedrock always get one - keep it next to the backup.");
                 return;
             }
             long data = BackupDataLength(path);
@@ -7130,7 +7130,7 @@ namespace DriveCloner
             if (existing != null)
             {
                 if (MessageBox.Show(this, Path.GetFileName(existing) + " is already on " + root + ". Download the latest Rescuezilla anyway?",
-                    "DriveCloner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                    "Bedrock", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             }
             StartOp(delegate(Job j)
             {
@@ -7241,7 +7241,7 @@ namespace DriveCloner
                     {
                         if (MessageBox.Show(this, "Drive " + letter + ": has " + Util.Size(free) + " free, which is smaller than the whole drive (" +
                             Util.Size(src.Size) + "). Empty space is not written, so the file can be smaller, but it may run out of room. Try anyway?",
-                            "DriveCloner", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                            "Bedrock", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                     }
                 }
                 catch (Exception) { }
@@ -7257,11 +7257,11 @@ namespace DriveCloner
                         "Yes - CONTINUE from there (only the rest is read and saved).\r\n" +
                         "No - start over and replace it.\r\n\r\n" +
                         "Continue only if this drive was not used (started, written to) since then.",
-                        "DriveCloner - continue the backup?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                        "Bedrock - continue the backup?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                     if (a == DialogResult.Cancel) return;
                     if (a == DialogResult.Yes) resume = j0;
                 }
-                else if (MessageBox.Show(this, Path.GetFileName(path) + " already exists and will be replaced.", "DriveCloner",
+                else if (MessageBox.Show(this, Path.GetFileName(path) + " already exists and will be replaced.", "Bedrock",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             }
             StartOp(delegate(Job j) { SaveImageWork(j, src, path, verify, skipBad, resume); });
@@ -7279,7 +7279,7 @@ namespace DriveCloner
             long length = BackupDataLength(path);
             if (Vhd.IsVhdName(path) && length < 0)
             {
-                Info("This .vhd is not a fixed-size virtual disk (such as the ones DriveCloner makes), or it is open in another program.");
+                Info("This .vhd is not a fixed-size virtual disk (such as the ones Bedrock makes), or it is open in another program.");
                 return;
             }
             if (!Vhd.IsVhdName(path) && (length <= 0 || length % 512 != 0))
@@ -7317,7 +7317,7 @@ namespace DriveCloner
                 DialogResult a = MessageBox.Show(this, "A restore of this image onto this drive stopped at " + resume.Progress() + ".\r\n\r\n" +
                     "Yes - CONTINUE from there.\r\n" +
                     "No - start the restore over from the beginning.",
-                    "DriveCloner - continue the restore?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                    "Bedrock - continue the restore?", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (a == DialogResult.Cancel) return;
                 if (a == DialogResult.No) { ResumeJournal.Delete(resumeFile); resume = null; resumeFile = null; }
                 else details += "\r\n\r\nThe unfinished restore continues from " + resume.Progress() + ".";
@@ -7513,7 +7513,7 @@ namespace DriveCloner
                     Taskbar.Flash(this);
                     lblStatus.Text = "Stopped because of an error.";
                     ShowDetails(true);
-                    MessageBox.Show(this, current.Error, "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(this, current.Error, "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     Taskbar.State(this, Taskbar.None);
                     RefreshDisks(true);
                 }
@@ -7546,7 +7546,7 @@ namespace DriveCloner
                     }
                     bool browse = current.Opened != null && current.OpenPath != null;   // an opened backup: the file browser takes over
                     if (current.Summary != null && !browse)
-                        MessageBox.Show(this, current.Summary, "DriveCloner", MessageBoxButtons.OK,
+                        MessageBox.Show(this, current.Summary, "Bedrock", MessageBoxButtons.OK,
                             current.SummaryIsWarning ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
                     if (browse) BeginInvoke(new Action(ShowFileBrowser));
                     else if (current.OpenPath != null)
@@ -7649,7 +7649,7 @@ namespace DriveCloner
                 psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "wpeutil.exe"), restart ? "reboot" : "shutdown");
             else
                 psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"),
-                    (restart ? "/r" : "/s") + " /t " + delaySeconds + " /c \"DriveCloner\"");
+                    (restart ? "/r" : "/s") + " /t " + delaySeconds + " /c \"Bedrock\"");
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
             Process.Start(psi);
@@ -7662,7 +7662,7 @@ namespace DriveCloner
                 ? "An operation is STILL RUNNING.\r\n\r\nRestarting now will interrupt it - a disk being written or restored can be left half-done and unbootable.\r\n\r\nRestart anyway?"
                 : "Restart this PC now?" +
                   (WinPeBuilder.IsWinPe() ? "\r\n\r\nIf you just restored Windows and want to boot it, remove the USB stick (or pick the internal disk in the boot menu)." : "");
-            if (MessageBox.Show(this, msg, "DriveCloner - Restart", MessageBoxButtons.YesNo,
+            if (MessageBox.Show(this, msg, "Bedrock - Restart", MessageBoxButtons.YesNo,
                     busy ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
                     busy ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1) != DialogResult.Yes) return;
             AppendLog("Restarting the PC...");
@@ -7670,8 +7670,8 @@ namespace DriveCloner
             catch (Exception ex)
             {
                 MessageBox.Show(this, "The PC could not be restarted automatically:\r\n\r\n" + ex.Message +
-                    (WinPeBuilder.IsWinPe() ? "\r\n\r\nClose DriveCloner and type:  wpeutil reboot" : ""),
-                    "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    (WinPeBuilder.IsWinPe() ? "\r\n\r\nClose Bedrock and type:  wpeutil reboot" : ""),
+                    "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -7686,7 +7686,7 @@ namespace DriveCloner
             catch (Exception ex)
             {
                 MessageBox.Show(this, "The operation finished, but Windows could not be shut down automatically:\r\n\r\n" + ex.Message,
-                    "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -7711,7 +7711,7 @@ namespace DriveCloner
 
         private void Info(string message)
         {
-            MessageBox.Show(this, message, "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, message, "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         // ---------------------------------------------------------------- scheduled backups (see Schedule.cs)
@@ -7799,7 +7799,7 @@ namespace DriveCloner
         private void DeleteSchedule(BackupPlan p)
         {
             if (p == null) return;
-            if (MessageBox.Show(this, "Delete the schedule \"" + p.Name + "\"?\r\n\nBackups it already made are kept.", "DriveCloner",
+            if (MessageBox.Show(this, "Delete the schedule \"" + p.Name + "\"?\r\n\nBackups it already made are kept.", "Bedrock",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             TaskSched.Remove(p);
             try { BackupPlans.Delete(p); }

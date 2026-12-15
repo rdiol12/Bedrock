@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The Home page: four big task tiles, the drives drawn as partition maps, and a network card.
     internal sealed class HomeView : Control, IThemed
@@ -110,7 +110,7 @@ namespace DriveCloner
                     s.Part = p; s.Size = p.Size;
                     s.Share = Math.Max(0, p.Size) / total; covered += s.Share;
                     if (!pe && p.Letter != '\0' && p.Letter == RunningLetter()) { s.Protected = true; s.Why = "It is this PC's running Windows"; }
-                    else if (p.Letter != '\0' && p.Letter == appLetter && !pe) { s.Protected = true; s.Why = "DriveCloner is running from it"; }
+                    else if (p.Letter != '\0' && p.Letter == appLetter && !pe) { s.Protected = true; s.Why = "Bedrock is running from it"; }
                     else if (pe && p.Letter != '\0' && PartitionTable.IsRescueStick(p.Letter)) { s.Protected = true; s.Why = "It is the rescue USB this PC started from"; }
                     if (s.Protected && !r.Protected) { r.Protected = true; r.Why = p.Letter + ": - " + s.Why.Substring(0, 1).ToLowerInvariant() + s.Why.Substring(1); }
                     s.Index = p.Letter == '\0' ? -1 : n++;

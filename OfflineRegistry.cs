@@ -3,7 +3,7 @@
 // ignore the keys' ACLs, as regedit's "Load Hive" does not), and unloaded again when the window closes.
 //
 // Safety: before the first write to a hive, the whole hive is saved (RegSaveKeyEx) into
-// <Windows drive>\DriveCloner-RegBackup\<date-time>\, and every change goes into a journal that can be undone,
+// <Windows drive>\Bedrock-RegBackup\<date-time>\, and every change goes into a journal that can be undone,
 // change by change, while the window is open. The saved hives can be put back later from the "Changes" page.
 using System;
 using System.Collections.Generic;
@@ -12,7 +12,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // One registry value: its name ("" = the key's default value), type (REG_*) and raw bytes.
     internal sealed class RegVal
@@ -585,7 +585,7 @@ namespace DriveCloner
     // A Windows that is not running, opened for editing.
     internal sealed class OfflineWindows : IDisposable
     {
-        public const string BackupFolder = "DriveCloner-RegBackup";
+        public const string BackupFolder = "Bedrock-RegBackup";
         public readonly string Root;
         public readonly RegStore Store;
         public readonly List<HiveInfo> Hives = new List<HiveInfo>();
@@ -942,22 +942,25 @@ namespace DriveCloner
         public static List<RegBackup> Backups(string root)
         {
             List<RegBackup> l = new List<RegBackup>();
-            string d = Path.Combine(root, BackupFolder);
-            if (!Directory.Exists(d)) return l;
-            foreach (string dir in Directory.GetDirectories(d))
+            foreach (string name in Legacy.Names(BackupFolder))   // also DriveCloner-RegBackup (the app's old name)
             {
-                string m = Path.Combine(dir, "backup.txt");
-                if (!System.IO.File.Exists(m)) continue;
-                DateTime t;
-                if (!DateTime.TryParseExact(Path.GetFileName(dir), "yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out t))
-                    t = Directory.GetCreationTime(dir);
-                RegBackup b = new RegBackup { Dir = dir, Root = root, Time = t };
-                foreach (string line in System.IO.File.ReadAllLines(m))
+                string d = Path.Combine(root, name);
+                if (!Directory.Exists(d)) continue;
+                foreach (string dir in Directory.GetDirectories(d))
                 {
-                    string[] p = line.Split('|');
-                    if (p.Length == 3) b.Items.Add(p);
+                    string m = Path.Combine(dir, "backup.txt");
+                    if (!System.IO.File.Exists(m)) continue;
+                    DateTime t;
+                    if (!DateTime.TryParseExact(Path.GetFileName(dir), "yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out t))
+                        t = Directory.GetCreationTime(dir);
+                    RegBackup b = new RegBackup { Dir = dir, Root = root, Time = t };
+                    foreach (string line in System.IO.File.ReadAllLines(m))
+                    {
+                        string[] p = line.Split('|');
+                        if (p.Length == 3) b.Items.Add(p);
+                    }
+                    if (b.Items.Count > 0) l.Add(b);
                 }
-                if (b.Items.Count > 0) l.Add(b);
             }
             l.Sort(delegate(RegBackup a, RegBackup b2) { return b2.Time.CompareTo(a.Time); });
             return l;

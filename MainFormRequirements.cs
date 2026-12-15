@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Restore: "is this PC ready for what is in the backup?" (PcRequirements.cs). Read while the sysprep check runs,
     // shown before anything is written; a red item blocks the restore.

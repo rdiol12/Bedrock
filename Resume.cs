@@ -8,12 +8,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // ------------------------------------------------------------------------------------
     //  Resume after failure (exact-image backups and restores)
     //
-    //  Two layers, both for the byte-for-byte .vhd/.img path (DriveCloner's own copy engine):
+    //  Two layers, both for the byte-for-byte .vhd/.img path (Bedrock's own copy engine):
     //   1. In the same run: when the backup file sits on a USB drive or a network share that drops out, the copy
     //      PAUSES and waits (up to WaitLimit) for it to come back - plug the drive back in / reconnect the network -
     //      then reopens the file and carries on from the last point that was safely flushed to it.
@@ -281,7 +281,7 @@ namespace DriveCloner
     // or in %TEMP% when the image's folder is read-only).
     internal sealed class ResumeJournal
     {
-        private const string Magic = "DriveCloner resume 1";
+        private const string Magic = "Bedrock resume 1";
 
         public string Kind = "";
         public string DiskKey = "";     // which physical disk (serial + size)
@@ -304,7 +304,7 @@ namespace DriveCloner
             string id;
             using (SHA1 sha = SHA1.Create())
                 id = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(image.ToLowerInvariant()))).Replace("-", "").Substring(0, 16);
-            return Path.Combine(Path.Combine(Path.GetTempPath(), "DriveCloner"), "restore-" + id + ".resume");
+            return Path.Combine(Path.Combine(Path.GetTempPath(), "Bedrock"), "restore-" + id + ".resume");
         }
 
         public static string KeyFor(DiskInfo d)
@@ -355,7 +355,7 @@ namespace DriveCloner
                 using (FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
                 using (BinaryReader r = new BinaryReader(fs, Encoding.UTF8))
                 {
-                    if (r.ReadString() != Magic) return null;
+                    { string m = r.ReadString(); if (m != Magic && m != Legacy.Old(Magic)) return null; }
                     ResumeJournal j = new ResumeJournal();
                     j.Kind = r.ReadString();
                     j.DiskKey = r.ReadString();

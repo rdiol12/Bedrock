@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class DiskGate : Form
     {
@@ -74,7 +74,7 @@ namespace DriveCloner
             if (now.HostsWindows) return "Disk " + now.Number + " is the disk this Windows is running from.";
             char exe = LetterOf(Application.ExecutablePath);
             if (exe != '\0' && HasLetter(now, exe))
-                return "Disk " + now.Number + " holds DriveCloner itself (" + exe + ":) - it is the boot / rescue drive.";
+                return "Disk " + now.Number + " holds Bedrock itself (" + exe + ":) - it is the boot / rescue drive.";
             char pe = PeBootLetter();
             if (pe != '\0' && HasLetter(now, pe))
                 return "Disk " + now.Number + " is the drive this rescue environment was started from (" + pe + ":).";
@@ -178,7 +178,7 @@ namespace DriveCloner
             string no = Refusal(disk, sourcePath, expectModel, expectSize);
             if (no != null)
             {
-                MessageBox.Show(owner, "DriveCloner will not change that disk:\r\n\r\n" + no, "DriveCloner", MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                MessageBox.Show(owner, "Bedrock will not change that disk:\r\n\r\n" + no, "Bedrock", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                 return false;
             }
             using (DiskGate dlg = new DiskGate(disk, heading, details, title, okText))
@@ -217,7 +217,7 @@ namespace DriveCloner
     }
 
     // What to do to a freshly restored Windows so it sets itself up without a person at the keyboard.
-    // Passwords are held in memory only (never saved to DriveCloner's settings).
+    // Passwords are held in memory only (never saved to Bedrock's settings).
     internal sealed class ProvisionOptions
     {
         public bool Enabled;
@@ -403,7 +403,7 @@ namespace DriveCloner
             try
             {
                 string scripts = Path.Combine(win, @"Setup\Scripts");
-                string own = Path.Combine(scripts, "DriveCloner");
+                string own = Path.Combine(scripts, "Bedrock");
                 Directory.CreateDirectory(own);
                 int tasks = 0;
                 if (!string.IsNullOrEmpty(o.ScriptsFolder) && Directory.Exists(o.ScriptsFolder))
@@ -415,15 +415,15 @@ namespace DriveCloner
                     }
                 StringBuilder sc = new StringBuilder();
                 sc.Append("@echo off\r\nsetlocal EnableExtensions\r\n");
-                sc.Append("set \"DC=%WINDIR%\\Setup\\Scripts\\DriveCloner\"\r\n");
-                sc.Append("set \"LOG=%WINDIR%\\Temp\\DriveCloner-FirstBoot.log\"\r\n");
-                sc.Append(">>\"%LOG%\" echo ==== %DATE% %TIME% DriveCloner first-boot tasks ====\r\n");
-                sc.Append("reg add \"HKLM\\SOFTWARE\\DriveCloner\" /v DeployedOn /t REG_SZ /d \"")
+                sc.Append("set \"DC=%WINDIR%\\Setup\\Scripts\\Bedrock\"\r\n");
+                sc.Append("set \"LOG=%WINDIR%\\Temp\\Bedrock-FirstBoot.log\"\r\n");
+                sc.Append(">>\"%LOG%\" echo ==== %DATE% %TIME% Bedrock first-boot tasks ====\r\n");
+                sc.Append("reg add \"HKLM\\SOFTWARE\\Bedrock\" /v DeployedOn /t REG_SZ /d \"")
                   .Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)).Append("\" /f >nul 2>&1\r\n");
                 if (!string.IsNullOrEmpty(imagePath))
-                    sc.Append("reg add \"HKLM\\SOFTWARE\\DriveCloner\" /v Image /t REG_SZ /d \"").Append(BatchSafe(Path.GetFileName(imagePath))).Append("\" /f >nul 2>&1\r\n");
+                    sc.Append("reg add \"HKLM\\SOFTWARE\\Bedrock\" /v Image /t REG_SZ /d \"").Append(BatchSafe(Path.GetFileName(imagePath))).Append("\" /f >nul 2>&1\r\n");
                 if (BatchSafe(o.AssetTag).Length > 0)
-                    sc.Append("reg add \"HKLM\\SOFTWARE\\DriveCloner\" /v AssetTag /t REG_SZ /d \"").Append(BatchSafe(o.AssetTag)).Append("\" /f >nul 2>&1\r\n");
+                    sc.Append("reg add \"HKLM\\SOFTWARE\\Bedrock\" /v AssetTag /t REG_SZ /d \"").Append(BatchSafe(o.AssetTag)).Append("\" /f >nul 2>&1\r\n");
                 sc.Append("for %%F in (\"%DC%\\*.cmd\" \"%DC%\\*.bat\") do if /I not \"%%~nxF\"==\"FirstBoot.cmd\" (\r\n");
                 sc.Append("  >>\"%LOG%\" echo --- %%~nxF\r\n  call \"%%F\" >>\"%LOG%\" 2>&1\r\n)\r\n");
                 sc.Append("for %%F in (\"%DC%\\*.ps1\") do (\r\n");
@@ -435,9 +435,9 @@ namespace DriveCloner
 
                 // Windows runs %WINDIR%\Setup\Scripts\SetupComplete.cmd once, as SYSTEM, at the end of setup.
                 string complete = Path.Combine(scripts, "SetupComplete.cmd");
-                const string callLine = "call \"%WINDIR%\\Setup\\Scripts\\DriveCloner\\FirstBoot.cmd\"";
+                const string callLine = "call \"%WINDIR%\\Setup\\Scripts\\Bedrock\\FirstBoot.cmd\"";
                 string existing = File.Exists(complete) ? File.ReadAllText(complete) : "";
-                if (existing.IndexOf("DriveCloner\\FirstBoot.cmd", StringComparison.OrdinalIgnoreCase) < 0)
+                if (existing.IndexOf("Bedrock\\FirstBoot.cmd", StringComparison.OrdinalIgnoreCase) < 0)
                     File.WriteAllText(complete, (existing.Length > 0 ? existing.TrimEnd() + "\r\n" : "@echo off\r\n") + callLine + "\r\n", Encoding.ASCII);
                 job.Log("First-boot script written" + (tasks > 0 ? " with " + tasks + " post-image task(s)" : "") + ".");
             }
@@ -488,8 +488,8 @@ namespace DriveCloner
     }
 
     // Driver packs: one folder per hardware model -  DriverPacks\<Manufacturer>\<Model>\  (any .inf tree inside).
-    // Looked for next to DriveCloner.exe, next to the image being restored, and in \DriverPacks on every drive (so the
-    // IMAGES partition of the boot USB or a mapped share works). The model is the PC DriveCloner is RUNNING on, which is
+    // Looked for next to Bedrock.exe, next to the image being restored, and in \DriverPacks on every drive (so the
+    // IMAGES partition of the boot USB or a mapped share works). The model is the PC Bedrock is RUNNING on, which is
     // the right one when the rescue environment restores a PC's own disk.
     internal static class DriverPacks
     {
@@ -543,7 +543,7 @@ namespace DriveCloner
         }
     }
 
-    // One line of facts about the PC DriveCloner is running on - appended to a CSV so booting each PC once builds a
+    // One line of facts about the PC Bedrock is running on - appended to a CSV so booting each PC once builds a
     // fleet inventory (asset records, Windows 11 readiness).
     internal static class HardwareInventory
     {
@@ -705,7 +705,7 @@ namespace DriveCloner
         // Unlocks a locked volume with its 48-digit recovery key. Throws with manage-bde's own message on failure.
         public static void Unlock(Job job, char letter, string recoveryKey)
         {
-            if (!Available) throw new IOException("manage-bde.exe is not available here. Rebuild the rescue ISO with this version of DriveCloner (it adds BitLocker support).");
+            if (!Available) throw new IOException("manage-bde.exe is not available here. Rebuild the rescue ISO with this version of Bedrock (it adds BitLocker support).");
             string key = Regex.Replace(recoveryKey ?? "", @"[^0-9]", "");
             if (key.Length != 48) throw new IOException("A BitLocker recovery key is 48 digits (8 groups of 6).");
             StringBuilder groups = new StringBuilder();

@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // ------------------------------------------------------------------------------------
     //  Encrypted vault backups, powered by restic (https://restic.net, BSD-2-Clause, free to redistribute).
@@ -19,10 +19,10 @@ namespace DriveCloner
     //  drive is fed to restic as one raw disk image through stdin; restic splits it into content-defined chunks,
     //  stores each chunk ONCE (so a second backup only stores what changed), compresses it (zstd) and encrypts it
     //  (AES-256 + Poly1305) with a key protected by the vault password. Restores read the image back with
-    //  "restic dump" and write it to the target disk with DriveCloner's normal disk writer.
+    //  "restic dump" and write it to the target disk with Bedrock's normal disk writer.
     //
     //  restic.exe is a single static Go program: it runs in full Windows and in WinPE without installing anything.
-    //  DriveCloner looks for it next to DriveCloner.exe (the rescue USB builder copies it there), else downloads the
+    //  Bedrock looks for it next to Bedrock.exe (the rescue USB builder copies it there), else downloads the
     //  latest release from GitHub and checks it against GitHub's published SHA-256.
     //  The password is passed only through the RESTIC_PASSWORD environment variable of the child process - never on
     //  a command line, in the log or on disk.
@@ -67,7 +67,7 @@ namespace DriveCloner
 
         private static string TempDir()
         {
-            return Path.Combine(Path.GetTempPath(), "DriveCloner");
+            return Path.Combine(Path.GetTempPath(), "Bedrock");
         }
 
         public static string Find()
@@ -99,7 +99,7 @@ namespace DriveCloner
                 return have;
             }
             job.Begin("Downloading restic (the vault engine)", 0);
-            job.Log("restic.exe is not next to DriveCloner.exe - downloading the latest release from GitHub...");
+            job.Log("restic.exe is not next to Bedrock.exe - downloading the latest release from GitHub...");
             string json;
             try
             {
@@ -108,17 +108,17 @@ namespace DriveCloner
             }
             catch (Exception ex)
             {
-                throw new IOException("restic.exe (the program that makes encrypted vault backups) was not found next to DriveCloner.exe, " +
+                throw new IOException("restic.exe (the program that makes encrypted vault backups) was not found next to Bedrock.exe, " +
                     "and it could not be downloaded (" + Reconnect0(ex.Message) + ").\r\n\r\nConnect to the internet, or put restic.exe " +
-                    "(from github.com/restic/restic/releases, the windows_" + Arch() + " zip) next to DriveCloner.exe.");
+                    "(from github.com/restic/restic/releases, the windows_" + Arch() + " zip) next to Bedrock.exe.");
             }
             Match m = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+/restic_[0-9.]+_windows_" + Arch() + "\\.zip)\"");
             if (!m.Success || !m.Groups[1].Value.StartsWith(DownloadPrefix, StringComparison.Ordinal))
-                throw new IOException("The latest restic release has no Windows " + Arch() + " download. Put restic.exe next to DriveCloner.exe by hand.");
+                throw new IOException("The latest restic release has no Windows " + Arch() + " download. Put restic.exe next to Bedrock.exe by hand.");
             string url = m.Groups[1].Value;
             string name = url.Substring(url.LastIndexOf('/') + 1);
 
-            // Next to DriveCloner.exe when possible (so the next rescue USB build takes it along), else %TEMP%.
+            // Next to Bedrock.exe when possible (so the next rescue USB build takes it along), else %TEMP%.
             string dir = AppDir();
             try { string probe = Path.Combine(dir, ".write-test"); File.WriteAllText(probe, ""); File.Delete(probe); }
             catch (Exception) { dir = TempDir(); }
@@ -280,7 +280,7 @@ namespace DriveCloner
                                     string fileName, IList<string> tags, bool skipBad, out long added)
         {
             added = -1;
-            StringBuilder args = new StringBuilder("backup --stdin --stdin-filename \"" + fileName + "\" --host DriveCloner --compression auto --json");
+            StringBuilder args = new StringBuilder("backup --stdin --stdin-filename \"" + fileName + "\" --host Bedrock --compression auto --json");
             foreach (string t in tags) args.Append(" --tag \"").Append(t).Append('"');
             ProcessStartInfo psi = Info(exe, repo, password, args.ToString());
             psi.RedirectStandardInput = true;
@@ -337,7 +337,7 @@ namespace DriveCloner
         public static List<VaultSnapshot> Snapshots(Job job, string exe, string repo, string password)
         {
             StringBuilder o = new StringBuilder(), e = new StringBuilder();
-            int rc = Run(job, exe, repo, password, "snapshots --json --tag drivecloner", o, e);
+            int rc = Run(job, exe, repo, password, "snapshots --json --tag bedrock --tag drivecloner"   /* either tag: drivecloner = backups made under the app's old name */, o, e);
             if (rc != 0) throw new IOException(Explain(rc, e));
             return ParseSnapshots(o.ToString());
         }
@@ -531,7 +531,7 @@ namespace DriveCloner
         public VaultPasswordForm(string vault, bool create)
         {
             this.create = create;
-            Text = create ? "DriveCloner - New encrypted vault" : "DriveCloner - Vault password";
+            Text = create ? "Bedrock - New encrypted vault" : "Bedrock - Vault password";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(480, create ? 268 : 196);
@@ -556,7 +556,7 @@ namespace DriveCloner
             {
                 status.ForeColor = Theme.Warn;
                 status.Text = "Write this password down and keep it safe. The vault is encrypted with it: without it NOBODY - not you, " +
-                              "not DriveCloner - can open or restore these backups. DriveCloner never saves it.";
+                              "not Bedrock - can open or restore these backups. Bedrock never saves it.";
             }
             else
             {
@@ -606,7 +606,7 @@ namespace DriveCloner
         public VaultRestoreForm(string vault)
         {
             this.vault = vault;
-            Text = "DriveCloner - Restore from an encrypted vault";
+            Text = "Bedrock - Restore from an encrypted vault";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(560, 360);
@@ -668,7 +668,7 @@ namespace DriveCloner
                         if (error != null) { status.ForeColor = Theme.Bad; status.Text = error; return; }
                         ShowList(snaps);
                         status.ForeColor = Theme.Sub;
-                        status.Text = snaps.Count == 0 ? "This vault has no DriveCloner backups yet."
+                        status.Text = snaps.Count == 0 ? "This vault has no Bedrock backups yet."
                                                        : snaps.Count + " backup(s). Each one restores the WHOLE drive as it was then.";
                         if (snaps.Count > 0) AcceptButton = ok;
                     });

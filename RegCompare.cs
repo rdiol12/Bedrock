@@ -1,11 +1,11 @@
-// Compare a saved copy of the registry (DriveCloner-RegBackup) with the registry as it is now: every value and key
+// Compare a saved copy of the registry (Bedrock-RegBackup) with the registry as it is now: every value and key
 // that was added, removed or changed since, and putting single differences back. The saved hive file is loaded next
 // to the live one (read only, then unloaded); what is needed to put a difference back is kept in memory.
 using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal sealed class RegDiff
     {

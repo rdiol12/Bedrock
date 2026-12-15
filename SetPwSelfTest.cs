@@ -1,4 +1,4 @@
-// "DriveCloner.exe /setpw-selftest <work folder> <log file>": proves the offline "Set password" path end to end on
+// "Bedrock.exe /setpw-selftest <work folder> <log file>": proves the offline "Set password" path end to end on
 // a REAL SAM, on the build machine (CI, elevated). It creates two throwaway local accounts - one WITH a password,
 // one WITHOUT - "reg save"s this machine's SAM and SYSTEM into <work>\Windows\System32\config, then uses the exact
 // offline code path (OfflineLogin.SetOfflinePassword -> reg-load the hive -> grow/write the V record) to:
@@ -13,7 +13,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class SetPwSelfTest
     {

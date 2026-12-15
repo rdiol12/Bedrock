@@ -18,7 +18,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.SafeHandles;
 
-namespace DriveCloner
+namespace Bedrock
 {
     internal static class WinPeBuilder
     {
@@ -37,12 +37,12 @@ namespace DriveCloner
         public static bool AdkReady { get { return File.Exists(AdkDism) && File.Exists(Path.Combine(OCS, "WinPE-NetFx.cab")); } }
 
         // True when running inside WinPE (the rescue USB), where auto-loading the host's drivers is wanted.
-        // startnet.cmd of the rescue image: networking, then the desktop (which opens DriveCloner). The desktop only ends
-        // if it fails; then DriveCloner alone, and the console as the last resort (closing it would restart the PC).
+        // startnet.cmd of the rescue image: networking, then the desktop (which opens Bedrock). The desktop only ends
+        // if it fails; then Bedrock alone, and the console as the last resort (closing it would restart the PC).
         public const string StartnetCmd =
             "wpeinit\r\n" +
-            "start \"DriveCloner desktop\" /wait \"%SystemDrive%\\DriveCloner\\DriveCloner.exe\" /desktop\r\n" +
-            "start \"DriveCloner\" /wait \"%SystemDrive%\\DriveCloner\\DriveCloner.exe\"\r\n" +
+            "start \"Bedrock desktop\" /wait \"%SystemDrive%\\Bedrock\\Bedrock.exe\" /desktop\r\n" +
+            "start \"Bedrock\" /wait \"%SystemDrive%\\Bedrock\\Bedrock.exe\"\r\n" +
             "cmd.exe\r\n";
 
         public static bool IsWinPe()
@@ -99,8 +99,8 @@ namespace DriveCloner
         // Builds the ISO. driversDir may be null/empty. Returns the ISO path.
         public static void Build(Job job, string appExe, string driversDir, string outIso, string workRoot, bool wifi)
         {
-            if (!File.Exists(appExe)) throw new FileNotFoundException("DriveCloner.exe was not found at " + appExe);
-            string work = Path.Combine(workRoot, "DriveClonerPE");
+            if (!File.Exists(appExe)) throw new FileNotFoundException("Bedrock.exe was not found at " + appExe);
+            string work = Path.Combine(workRoot, "BedrockPE");
             EnsureAdk(job, work);
 
             string pe = Path.Combine(work, "pe");
@@ -162,7 +162,7 @@ namespace DriveCloner
                 Proc.Run(AdkDism, "/Image:\"" + mnt + "\" /Add-Driver /Driver:\"" + driversDir + "\" /Recurse /ForceUnsigned", job, null, o);
             }
 
-            // Bundled NIC drivers ("net-drivers" next to DriveCloner.exe): injected so wpeinit brings the wired line up at
+            // Bundled NIC drivers ("net-drivers" next to Bedrock.exe): injected so wpeinit brings the wired line up at
             // boot on any PC whose card they cover, and copied in as-is for the app's runtime fallback (drvload).
             string netDrv = null;
             foreach (string name in new string[] { "net-drivers", "netdrivers" })
@@ -176,7 +176,7 @@ namespace DriveCloner
                 StringBuilder o = new StringBuilder();
                 int rc = Proc.Run(AdkDism, "/Image:\"" + mnt + "\" /Add-Driver /Driver:\"" + netDrv + "\" /Recurse /ForceUnsigned", job, null, o);
                 if (rc != 0) job.Log("  some bundled drivers were not added (DISM code " + rc + ") - the app will retry them at boot.");
-                CopyTree(netDrv, Path.Combine(mnt, @"DriveCloner\net-drivers"));
+                CopyTree(netDrv, Path.Combine(mnt, @"Bedrock\net-drivers"));
             }
 
             if (wifi)
@@ -186,13 +186,13 @@ namespace DriveCloner
                 catch (Exception ex) { job.Log("Experimental WiFi support could not be added (building without it): " + ex.Message.Split('\r')[0]); }
             }
 
-            job.Log("Embedding DriveCloner and setting it to auto-launch...");
-            string appDir = Path.Combine(mnt, "DriveCloner");
+            job.Log("Embedding Bedrock and setting it to auto-launch...");
+            string appDir = Path.Combine(mnt, "Bedrock");
             Directory.CreateDirectory(appDir);
-            File.Copy(appExe, Path.Combine(appDir, "DriveCloner.exe"), true);
+            File.Copy(appExe, Path.Combine(appDir, "Bedrock.exe"), true);
             string chntpw = Path.Combine(Path.GetDirectoryName(appExe) ?? ".", "chntpw.exe");
             if (File.Exists(chntpw)) File.Copy(chntpw, Path.Combine(appDir, "chntpw.exe"), true);
-            // restic.exe (encrypted vault backups) when it sits next to DriveCloner.exe, so vaults work offline on the USB.
+            // restic.exe (encrypted vault backups) when it sits next to Bedrock.exe, so vaults work offline on the USB.
             string restic = Path.Combine(Path.GetDirectoryName(appExe) ?? ".", Restic.ExeName);
             if (File.Exists(restic)) File.Copy(restic, Path.Combine(appDir, Restic.ExeName), true);
             // bootsect.exe (ADK) so "Repair Windows startup" can rewrite the MBR boot code of Legacy disks.
@@ -413,7 +413,7 @@ namespace DriveCloner
 
         // Where this PC's winre.wim is: next to System32 when WinRE is disabled, otherwise on the recovery partition
         // (reagentc reports it as a \\?\GLOBALROOT\device\... path, which DISM can open directly). null = not found.
-        // A WinRE taken from a Windows ISO of the SAME build as the ADK's WinPE, kept next to DriveCloner.exe.
+        // A WinRE taken from a Windows ISO of the SAME build as the ADK's WinPE, kept next to Bedrock.exe.
         // It is the preferred WiFi source: it matches the rescue WinPE, so the WiFi stack loads on EVERY PC.
         public static string AppWinRePath
         {
@@ -1141,19 +1141,19 @@ namespace DriveCloner
         }
     }
 
-    // Adds / removes a "DriveCloner Rescue" entry in THIS PC's own Windows Boot Manager menu. Picking it at startup loads the
+    // Adds / removes a "Bedrock Rescue" entry in THIS PC's own Windows Boot Manager menu. Picking it at startup loads the
     // rescue WinPE (the same boot.wim the rescue ISO contains) from the local disk into RAM - no USB needed.
-    // How: boot.wim + boot.sdi are copied to <drive>\DriveClonerBoot\, a BCD "device options" object describes the RAM disk
-    // (where boot.sdi is), and an OS-loader entry boots winload from inside the WIM (ramdisk=[X:]\DriveClonerBoot\boot.wim,
+    // How: boot.wim + boot.sdi are copied to <drive>\BedrockBoot\, a BCD "device options" object describes the RAM disk
+    // (where boot.sdi is), and an OS-loader entry boots winload from inside the WIM (ramdisk=[X:]\BedrockBoot\boot.wim,
     // {options}; winpe yes). This is the mechanism Windows' own Recovery Environment uses.
     // Limits: the boot manager cannot read a WIM from a BitLocker-encrypted volume, so the files are only ever put on an
     // unencrypted NTFS drive. The whole WIM is in RAM once started, so the internal disk is not in use and can be imaged,
     // restored or cloned (erasing it also removes this menu entry, of course).
     internal static class BootMenu
     {
-        public const string FolderName = "DriveClonerBoot";
-        public const string Description = "DriveCloner Rescue";
-        private const string OptionsDescription = "DriveCloner Rescue (RAM disk options)";
+        public const string FolderName = "BedrockBoot";
+        public const string Description = "Bedrock Rescue";
+        private const string OptionsDescription = "Bedrock Rescue (RAM disk options)";
         private const string StateName = "bootmenu.txt";
 
         private static string BcdEdit { get { return Path.Combine(Environment.SystemDirectory, "bcdedit.exe"); } }
@@ -1161,11 +1161,11 @@ namespace DriveCloner
         public sealed class State
         {
             public string Folder;
-            public int OldTimeout = -1;   // the boot-menu timeout before DriveCloner raised it (-1 = it was not changed)
-            public string AppStamp = "";  // which DriveCloner.exe was put into the rescue image (see Stamp)
+            public int OldTimeout = -1;   // the boot-menu timeout before Bedrock raised it (-1 = it was not changed)
+            public string AppStamp = "";  // which Bedrock.exe was put into the rescue image (see Stamp)
         }
 
-        // Identifies a build of DriveCloner.exe (size + last-write time), to notice when the rescue image holds an older one.
+        // Identifies a build of Bedrock.exe (size + last-write time), to notice when the rescue image holds an older one.
         public static string Stamp(string exe)
         {
             try
@@ -1193,7 +1193,7 @@ namespace DriveCloner
                     return "The \"" + Description + "\" boot-menu entry exists, but its files (" + FolderName + "\\boot.wim / boot.sdi) are missing, so it cannot start.";
                 }
                 if (s.AppStamp.Length > 0 && s.AppStamp != Stamp(appExe))
-                    return "The \"" + Description + "\" boot-menu entry holds an OLDER DriveCloner than this one.";
+                    return "The \"" + Description + "\" boot-menu entry holds an OLDER Bedrock than this one.";
                 return null;
             }
             catch (Exception) { return null; }
@@ -1304,17 +1304,18 @@ namespace DriveCloner
             return null;
         }
 
-        // The boot.wim left by the last successful "Build rescue ISO" (<drive>\DriveClonerPE\pe\media\sources\boot.wim).
+        // The boot.wim left by the last successful "Build rescue ISO" (<drive>\BedrockPE\pe\media\sources\boot.wim).
         // A build that is still mounted / was interrupted (non-empty mount folder) is not offered.
         public static string FindBuiltBootWim()
         {
             string best = null; DateTime bestTime = DateTime.MinValue;
             foreach (DriveInfo di in DriveInfo.GetDrives())
+            foreach (string workName in Legacy.Names("BedrockPE"))   // also a build made under the app's old name
             {
                 try
                 {
                     if (!di.IsReady) continue;
-                    string work = Path.Combine(di.Name, "DriveClonerPE");
+                    string work = Path.Combine(di.Name, workName);
                     string wim = Path.Combine(work, @"pe\media\sources\boot.wim");
                     if (!File.Exists(wim)) continue;
                     string mnt = Path.Combine(work, "mount");
@@ -1348,7 +1349,7 @@ namespace DriveCloner
                 string wim = Path.Combine(root, @"sources\boot.wim");
                 string sdi = Path.Combine(root, @"boot\boot.sdi");
                 if (!File.Exists(wim))
-                    throw new IOException("That ISO has no \\sources\\boot.wim - it is not a DriveCloner rescue ISO. Use \"Build rescue ISO\" first.");
+                    throw new IOException("That ISO has no \\sources\\boot.wim - it is not a Bedrock rescue ISO. Use \"Build rescue ISO\" first.");
                 File.Copy(wim, destWim, true);
                 File.SetAttributes(destWim, FileAttributes.Normal);
                 if (File.Exists(sdi)) { File.Copy(sdi, destSdi, true); File.SetAttributes(destSdi, FileAttributes.Normal); }
@@ -1360,7 +1361,7 @@ namespace DriveCloner
             }
         }
 
-        // Makes sure the WIM really is a DriveCloner rescue image and puts the CURRENT DriveCloner.exe into it, so the
+        // Makes sure the WIM really is a Bedrock rescue image and puts the CURRENT Bedrock.exe into it, so the
         // rescue environment always runs the same version (and features) as the app that created the menu entry.
         private static void RefreshAppInWim(Job job, string wim, string folder, string appExe)
         {
@@ -1368,7 +1369,7 @@ namespace DriveCloner
             string dism = WinPeBuilder.BestDism;
             WinPeBuilder.DiscardStaleMount(mnt);
             Directory.CreateDirectory(mnt);
-            job.Begin("Checking the rescue image and putting the current DriveCloner into it", 0);
+            job.Begin("Checking the rescue image and putting the current Bedrock into it", 0);
             StringBuilder o = new StringBuilder();
             int rc = Proc.Run(dism, "/English /Mount-Image /ImageFile:\"" + wim + "\" /Index:1 /MountDir:\"" + mnt + "\"", null, null, o);
             if (rc != 0)
@@ -1385,21 +1386,32 @@ namespace DriveCloner
                     !File.Exists(Path.Combine(sys32, @"boot\winload.exe")))
                     problem = "it is not a bootable Windows PE image";
                 else if (!Directory.Exists(Path.Combine(mnt, @"Windows\Microsoft.NET\Framework64")))
-                    problem = "it has no .NET Framework inside, so DriveCloner cannot run in it";
+                    problem = "it has no .NET Framework inside, so Bedrock cannot run in it";
                 else if (!File.Exists(Path.Combine(sys32, @"WindowsPowerShell\v1.0\powershell.exe")))
-                    problem = "it has no PowerShell inside, which most DriveCloner features need";
+                    problem = "it has no PowerShell inside, which most Bedrock features need";
                 if (problem == null)
                 {
-                    string appDir = Path.Combine(mnt, "DriveCloner");
+                    string appDir = Path.Combine(mnt, "Bedrock");
+                    // An image built under the app's old name: its X:\DriveCloner folder (net-drivers, remote access...)
+                    // becomes X:\Bedrock, and startnet.cmd below is pointed at the new name.
+                    string oldDir = Path.Combine(mnt, Legacy.OldName);
+                    if (Directory.Exists(oldDir) && !Directory.Exists(appDir))
+                    {
+                        try { Directory.Move(oldDir, appDir); } catch (Exception) { }
+                        try { File.Delete(Path.Combine(appDir, Legacy.OldName + ".exe")); } catch (Exception) { }
+                        try { File.Move(Path.Combine(appDir, Legacy.OldName + "-x64.exe"), Path.Combine(appDir, "Bedrock-x64.exe")); } catch (Exception) { }
+                    }
                     Directory.CreateDirectory(appDir);
-                    File.Copy(appExe, Path.Combine(appDir, "DriveCloner.exe"), true);
+                    File.Copy(appExe, Path.Combine(appDir, "Bedrock.exe"), true);
                     string side = Path.GetDirectoryName(appExe) ?? ".";
                     foreach (string extra in new string[] { "chntpw.exe", Restic.ExeName })
                         if (File.Exists(Path.Combine(side, extra))) File.Copy(Path.Combine(side, extra), Path.Combine(appDir, extra), true);
                     SmartCtl.CopyInto(job, appDir);
                     string startnet = Path.Combine(sys32, "startnet.cmd");
                     string cur = File.Exists(startnet) ? File.ReadAllText(startnet) : "";
-                    if (cur.IndexOf("DriveCloner.exe", StringComparison.OrdinalIgnoreCase) < 0)
+                    if (cur.IndexOf(Legacy.OldName, StringComparison.OrdinalIgnoreCase) >= 0 && Directory.Exists(appDir))
+                        File.WriteAllText(startnet, cur = cur.Replace(Legacy.OldName, Legacy.NewName));   // keeps its other lines (remote access)
+                    if (cur.IndexOf("Bedrock.exe", StringComparison.OrdinalIgnoreCase) < 0)
                         File.WriteAllText(startnet, WinPeBuilder.StartnetCmd);
                     commit = true;
                 }
@@ -1416,19 +1428,28 @@ namespace DriveCloner
                 try { if (Directory.Exists(mnt)) Directory.Delete(mnt, true); } catch (Exception) { }
             }
             if (problem != null)
-                throw new IOException("That boot.wim cannot be used as the DriveCloner rescue environment: " + problem +
+                throw new IOException("That boot.wim cannot be used as the Bedrock rescue environment: " + problem +
                                       ".\r\n\r\nUse \"Build rescue ISO\" first, then add that image.");
-            job.Log("The rescue image was checked and now contains this version of DriveCloner.");
+            job.Log("The rescue image was checked and now contains this version of Bedrock.");
         }
 
         public static State Find()
         {
+            List<State> all = FindAll();
+            return all.Count > 0 ? all[0] : null;
+        }
+
+        // Every setup folder on the fixed drives: BedrockBoot, and DriveClonerBoot from the app's old name.
+        public static List<State> FindAll()
+        {
+            List<State> found = new List<State>();
             foreach (DriveInfo di in DriveInfo.GetDrives())
+            foreach (string name in Legacy.Names(FolderName))
             {
                 try
                 {
                     if (!di.IsReady || di.DriveType != DriveType.Fixed) continue;
-                    string folder = Path.Combine(di.Name, FolderName);
+                    string folder = Path.Combine(di.Name, name);
                     if (!Directory.Exists(folder)) continue;
                     State s = new State();
                     s.Folder = folder;
@@ -1441,14 +1462,14 @@ namespace DriveCloner
                             if (line.Substring(0, eq).Trim() == "timeout") int.TryParse(line.Substring(eq + 1).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out s.OldTimeout);
                             if (line.Substring(0, eq).Trim() == "app") s.AppStamp = line.Substring(eq + 1).Trim();
                         }
-                    return s;
+                    found.Add(s);
                 }
                 catch (Exception) { }
             }
-            return null;
+            return found;
         }
 
-        // Identifiers of every BCD object DriveCloner created (found by description, so nothing depends on a saved file).
+        // Identifiers of every BCD object Bedrock created (found by description, so nothing depends on a saved file).
         // loaders = the menu entries, options = their RAM-disk option objects.
         public static void FindEntries(List<string> loaders, List<string> options)
         {
@@ -1460,8 +1481,9 @@ namespace DriveCloner
                 string desc = d.Groups[1].Value;
                 Match id = Regex.Match(block, @"\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}");   // the identifier is the first GUID of a block
                 if (!id.Success) continue;
-                if (string.Equals(desc, OptionsDescription, StringComparison.OrdinalIgnoreCase)) { if (!options.Contains(id.Value)) options.Add(id.Value); }
-                else if (string.Equals(desc, Description, StringComparison.OrdinalIgnoreCase)) { if (!loaders.Contains(id.Value)) loaders.Add(id.Value); }
+                // Entries made under the app's old name ("DriveCloner Rescue") count too, so they are replaced / removed.
+                if (Array.IndexOf(Legacy.Names(OptionsDescription), desc) >= 0) { if (!options.Contains(id.Value)) options.Add(id.Value); }
+                else if (Array.IndexOf(Legacy.Names(Description), desc) >= 0) { if (!loaders.Contains(id.Value)) loaders.Add(id.Value); }
             }
         }
 
@@ -1495,7 +1517,7 @@ namespace DriveCloner
             foreach (string g in oldO) Bcd("/delete " + g, false);
 
             string drive = folder.Substring(0, 2);                      // "C:"
-            string rel = folder.Substring(2).TrimEnd('\\');             // "\DriveClonerBoot"
+            string rel = folder.Substring(2).TrimEnd('\\');             // "\BedrockBoot"
             string opt = null, entry = null;
             int oldTimeout = -1;
             State prev = Find();
@@ -1547,16 +1569,29 @@ namespace DriveCloner
                     "app=" + Stamp(appExe)
                 });
                 File.WriteAllText(Path.Combine(folder, "README.txt"),
-                    "This folder holds the DriveCloner Rescue environment that is started from this PC's boot menu.\r\n" +
-                    "Do not delete it by hand: open DriveCloner -> \"Boot USB (multi-boot)\" tab -> \"Remove DriveCloner from boot menu\",\r\n" +
+                    "This folder holds the Bedrock Rescue environment that is started from this PC's boot menu.\r\n" +
+                    "Do not delete it by hand: open Bedrock -> \"Boot USB (multi-boot)\" tab -> \"Remove Bedrock from boot menu\",\r\n" +
                     "which removes the menu entry and this folder together.\r\n");
             }
             catch (Exception ex) { job.Log("Note: could not write the setup notes: " + ex.Message.Split('\r')[0]); }
+            // A setup made under the app's old name (DriveClonerBoot) is replaced by this one: its menu entry is gone already.
+            foreach (State old in FindAll())
+            {
+                if (string.Equals(old.Folder.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    WinPeBuilder.DiscardStaleMount(Path.Combine(old.Folder, "mount"));
+                    foreach (string f in Directory.GetFiles(old.Folder)) { try { File.SetAttributes(f, FileAttributes.Normal); } catch (Exception) { } }
+                    Directory.Delete(old.Folder, true);
+                    job.Log("Deleted the old setup folder " + old.Folder + ".");
+                }
+                catch (Exception) { }
+            }
             job.Log("Boot menu entry " + entry + " created (" + (uefi ? "UEFI" : "legacy BIOS") + " loader, image on " + drive + ").");
             return entry;
         }
 
-        // Removes every DriveCloner entry from the boot menu, restores the menu timeout and deletes the files.
+        // Removes every Bedrock entry from the boot menu, restores the menu timeout and deletes the files.
         // Returns how many menu entries were removed.
         public static int Remove(Job job)
         {
@@ -1570,9 +1605,10 @@ namespace DriveCloner
             }
             foreach (string g in options) Bcd("/delete " + g, false);
 
-            State s = Find();
-            if (s != null)
+            bool timeoutDone = false;
+            foreach (State s in FindAll())   // also a DriveClonerBoot folder left by the app's old name
             {
+                if (!timeoutDone && s.OldTimeout >= 0) timeoutDone = true; else s.OldTimeout = -1;
                 if (s.OldTimeout >= 0 && Bcd("/timeout " + s.OldTimeout.ToString(CultureInfo.InvariantCulture), false) != null)
                     job.Log("Boot-menu wait put back to " + s.OldTimeout + " s.");
                 try
@@ -1744,7 +1780,7 @@ namespace DriveCloner
                 string file = Path.Combine(Folder, job.Started.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Safe(what) + "-" + result + ".txt");
 
                 StringBuilder sb = new StringBuilder();
-                sb.Append("DriveCloner job report\r\n======================\r\n");
+                sb.Append("Bedrock job report\r\n======================\r\n");
                 sb.Append("Operation : ").Append(what).Append("\r\n");
                 sb.Append("Result    : ").Append(result).Append("\r\n");
                 sb.Append("Started   : ").Append(job.Started.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append("\r\n");
@@ -1780,7 +1816,7 @@ namespace DriveCloner
 
     // THE shared gate in front of every action that erases or repartitions a disk. It shows the disk's model, serial
     // number, size and partitions, and the user must type the DISK NUMBER to continue. Before the dialog is even shown
-    // it REFUSES: the disk Windows is running from, the disk DriveCloner itself (or the rescue boot media) is on, the
+    // it REFUSES: the disk Windows is running from, the disk Bedrock itself (or the rescue boot media) is on, the
     // disk that holds the source image, a disk that changed since it was picked, and - when an expected model / size is
     // given (deployment recipes) - any disk that does not match.
 }

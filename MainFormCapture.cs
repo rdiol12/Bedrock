@@ -13,7 +13,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // A place to save to, in the drive list of step 3.
     internal sealed class SaveDrive
@@ -264,7 +264,7 @@ namespace DriveCloner
                 capWinNote.Text = capScanning ? "Looking for Windows on this PC's drives..."
                     : WinPeBuilder.IsWinPe()
                         ? "No installed Windows found. If its drive is locked by BitLocker, unlock it first (All tools > Unlock a BitLocker drive), then press Look again."
-                        : "No other Windows found. To capture the Windows this PC runs, start the PC from the DriveCloner boot USB and open \"" + CaptureTitle + "\" there.";
+                        : "No other Windows found. To capture the Windows this PC runs, start the PC from the Bedrock boot USB and open \"" + CaptureTitle + "\" there.";
             }
             else
             {
@@ -615,7 +615,7 @@ namespace DriveCloner
             }
             if (d != null && w.Used > 0 && d.Free > 0 && d.Free < w.Used / 3 &&
                 MessageBox.Show(this, "This Windows holds " + Util.Size(w.Used) + " but there is only " + Util.Size(d.Free) + " free there. " +
-                    "The .wim is compressed, but that is probably not enough room. Try anyway?", "DriveCloner",
+                    "The .wim is compressed, but that is probably not enough room. Try anyway?", "Bedrock",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             DiskInfo disk = null;
             if (allDisks != null) foreach (DiskInfo k in allDisks) if (k.Number == w.DiskNumber && HasLetter(k, w.Letter)) disk = k;
@@ -628,7 +628,7 @@ namespace DriveCloner
                     Path.GetFileName(path) + " is already there.\r\n\r\n" +
                     "Yes - ADD this capture to it as a new image (files already in it are stored once; every image in it stays restorable).\r\n" +
                     "No - REPLACE the file with this capture.",
-                    "DriveCloner", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                    "Bedrock", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (ex == DialogResult.Cancel) return;
                 append = ex == DialogResult.Yes;
             }

@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Tools > "Repair Windows startup...": shows what the scan found (every disk with Windows or a boot partition),
     // the recommended repair already chosen, and the exact steps it will run. A partition change (format / create /

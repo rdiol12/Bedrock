@@ -10,7 +10,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // RAM test: MemTest86+ (GPL v2, memtest.org) as an ISO on the Ventoy boot USB, so any PC can boot it from the
     // menu, and Windows Memory Diagnostic (mdsched) on a normal Windows, with its last result read from the event log.
@@ -50,7 +50,7 @@ namespace DriveCloner
             string ver = LatestVersion(job);
             string folder = Site + "download/v" + ver + "/";
             string zipName = "mt86plus_" + ver + "_x86_64.iso.zip";
-            string zip = Path.Combine(Path.GetTempPath(), "DriveCloner-" + zipName);
+            string zip = Path.Combine(Path.GetTempPath(), "Bedrock-" + zipName);
             job.Log("Downloading " + folder + zipName);
             try { Ventoy.HttpDownload(folder + zipName, zip, job, "Downloading MemTest86+ " + ver, null); }
             catch (WebException ex) { throw new IOException("The MemTest86+ download failed (" + ex.Message + ")."); }

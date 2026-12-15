@@ -8,15 +8,15 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Remote access to a PC booted from the rescue USB, for when its screen is broken or there is none: the screen over
     // VNC (TightVNC 2.x, GPL) and cmd / PowerShell over SSH (Microsoft's Win32-OpenSSH). Real Remote Desktop (RDP) does
     // not exist in WinPE, so these proven free tools stand in for it.
     //
-    // Everything lives in a "remote-tools" folder next to DriveCloner.exe: the settings (remote-access.ini), the boot
+    // Everything lives in a "remote-tools" folder next to Bedrock.exe: the settings (remote-access.ini), the boot
     // script (rescue-remote.ps1, written from this file), and the downloaded TightVNC + OpenSSH. The in-app builder and
-    // build-winpe.cmd both copy that folder into the image as X:\DriveCloner\remote and run the script with -Prepare,
+    // build-winpe.cmd both copy that folder into the image as X:\Bedrock\remote and run the script with -Prepare,
     // which hooks it into startnet.cmd. At boot it turns the WinPE firewall off, starts the servers and answers the
     // "find rescue PCs" search that the Remote access window sends from another PC.
     internal sealed class RemoteSettings
@@ -57,7 +57,7 @@ namespace DriveCloner
         {
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, RemoteAccess.IniName),
-                "; DriveCloner rescue USB - remote access. Change it in DriveCloner: Boot USB > Remote access...\r\n" +
+                "; Bedrock rescue USB - remote access. Change it in Bedrock: Boot USB > Remote access...\r\n" +
                 "; The password is only encoded, not encrypted: it ends up on the USB stick, so use one just for this.\r\n" +
                 "enabled=" + (Enabled ? "1" : "0") + "\r\n" +
                 "vnc=" + (Vnc ? "1" : "0") + "\r\n" +
@@ -107,7 +107,7 @@ namespace DriveCloner
         {
             Directory.CreateDirectory(folder);
             WriteScript(folder);
-            string tmp = Path.Combine(Path.GetTempPath(), "DriveCloner-remote-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            string tmp = Path.Combine(Path.GetTempPath(), "Bedrock-remote-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(tmp);
             try
             {
@@ -137,7 +137,7 @@ namespace DriveCloner
                     CopyFolder(Path.GetDirectoryName(sshd), Path.Combine(folder, "OpenSSH"));
                 }
                 File.WriteAllText(Path.Combine(folder, "SOURCES.txt"),
-                    "Third-party programs in this folder (downloaded by DriveCloner from their official sites, unmodified):\r\n\r\n" +
+                    "Third-party programs in this folder (downloaded by Bedrock from their official sites, unmodified):\r\n\r\n" +
                     "TightVNC " + TightVncVersion + " - GNU GPL v2. Source code: https://www.tightvnc.com/download.php\r\n" +
                     "OpenSSH for Windows (Win32-OpenSSH) - OpenSSH licence (BSD-style). Source: https://github.com/PowerShell/Win32-OpenSSH\r\n\r\n" +
                     "Optional: put SSH public keys (one per line) in a file named authorized_keys here to log in with a key.\r\n");
@@ -149,7 +149,7 @@ namespace DriveCloner
         {
             using (WebClient wc = new WebClient())
             {
-                wc.Headers[HttpRequestHeader.UserAgent] = "DriveCloner";
+                wc.Headers[HttpRequestHeader.UserAgent] = "Bedrock";
                 wc.DownloadFile(url, dest);
             }
             if (!File.Exists(dest) || new FileInfo(dest).Length < 10000) throw new IOException("Could not download " + url);
@@ -180,7 +180,7 @@ namespace DriveCloner
                 job.Log("Adding remote access (" + (s.Vnc ? "screen over VNC" : "") + (s.Vnc && s.Ssh ? " + " : "") +
                         (s.Ssh ? "cmd/PowerShell over SSH" : "") + ")...");
                 EnsureTools(folder, s, delegate(string line) { job.Log("  " + line); });
-                string dst = Path.Combine(mnt, @"DriveCloner\remote");
+                string dst = Path.Combine(mnt, @"Bedrock\remote");
                 try { if (Directory.Exists(dst)) Directory.Delete(dst, true); } catch (Exception) { }
                 CopyFolder(folder, dst);
                 StringBuilder o = new StringBuilder();
@@ -323,9 +323,9 @@ namespace DriveCloner
         }
 
         // ---- the script that runs in the rescue environment (written to remote-tools\rescue-remote.ps1) ----------
-        private const string BootScript = @"# DriveCloner rescue USB - remote access: the screen over VNC (TightVNC) and cmd / PowerShell over SSH (OpenSSH).
-# DriveCloner writes this file into the ""remote-tools"" folder next to the app. Both rescue builders copy that folder into
-# the image as X:\DriveCloner\remote and run this script with -Prepare, which hooks it into startnet.cmd. At boot it
+        private const string BootScript = @"# Bedrock rescue USB - remote access: the screen over VNC (TightVNC) and cmd / PowerShell over SSH (OpenSSH).
+# Bedrock writes this file into the ""remote-tools"" folder next to the app. Both rescue builders copy that folder into
+# the image as X:\Bedrock\remote and run this script with -Prepare, which hooks it into startnet.cmd. At boot it
 # then runs hidden, with no screen needed: firewall off, servers on, and it answers the ""find rescue PCs"" search.
 #   -Prepare <mounted image folder>   build time, on the building PC
 #   (no arguments)                    boot time, inside the rescue environment
@@ -355,7 +355,7 @@ $Set = Read-Settings
 # ---------------------------------------------------------------- build time ---------------------------------------------
 if ($Prepare) {
     $startnet = Join-Path $Prepare 'Windows\System32\startnet.cmd'
-    $hook = 'start ""DriveCloner remote access"" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""%SystemDrive%\DriveCloner\remote\rescue-remote.ps1""'
+    $hook = 'start ""Bedrock remote access"" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""%SystemDrive%\Bedrock\remote\rescue-remote.ps1""'
     $lines = @()
     if (Test-Path -LiteralPath $startnet) { $lines = @(Get-Content -LiteralPath $startnet) }
     $lines = @($lines | Where-Object { $_ -notmatch 'rescue-remote\.ps1' })
@@ -395,7 +395,7 @@ if ($Prepare) {
 if (-not (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\MiniNT')) { exit 0 }
 if ($Set.enabled -ne '1') { exit 0 }
 
-$Log = Join-Path $env:SystemRoot 'Temp\DriveCloner-remote.log'
+$Log = Join-Path $env:SystemRoot 'Temp\Bedrock-remote.log'
 function Log([string]$m) { try { Add-Content -LiteralPath $Log -Value ((Get-Date -Format 'HH:mm:ss') + '  ' + $m) } catch { } }
 function Run([string]$exe, [string[]]$arguments, [string]$shown) {
     if (-not $shown) { $shown = $arguments -join ' ' }
@@ -512,7 +512,7 @@ function Get-Ips {
     return $ips
 }
 
-# 4. The network normally comes up by itself (wpeinit, then DriveCloner loads the PC's own network drivers). If there is
+# 4. The network normally comes up by itself (wpeinit, then Bedrock loads the PC's own network drivers). If there is
 #    still no address after a while - e.g. the app could not open - load the bundled network drivers here.
 $waited = 0
 while (-not (Get-Ips) -and $waited -lt 90) { Start-Sleep -Seconds 5; $waited += 5 }
@@ -527,7 +527,7 @@ if (-not (Get-Ips)) {
 }
 Log ('Addresses: ' + ((Get-Ips) -join ', ') + '   name: ' + $env:COMPUTERNAME)
 
-# 5. Answer the ""find rescue PCs"" search (DriveCloner > Boot USB > Remote access on another PC). It sends a small UDP
+# 5. Answer the ""find rescue PCs"" search (Bedrock > Boot USB > Remote access on another PC). It sends a small UDP
 #    broadcast; each rescue PC answers with its name, addresses and which servers run, so nobody needs this PC's screen.
 $model = ''
 try { $c = Get-WmiObject Win32_ComputerSystem; $model = ($c.Manufacturer + ' ' + $c.Model).Trim() } catch { }

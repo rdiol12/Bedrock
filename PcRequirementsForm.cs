@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // The checklist rows: a status icon, the requirement, what this PC has, and a line on what to do about it.
     internal sealed class ReqList : Control, IThemed
@@ -100,7 +100,7 @@ namespace DriveCloner
         // goText: the action ("Restore"); null = only look (a Close button).
         public PcRequirementsForm(ImageOs img, PcFacts pc, List<ReqItem> items, string goText)
         {
-            Text = "DriveCloner - is this PC ready?";
+            Text = "Bedrock - is this PC ready?";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;

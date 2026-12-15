@@ -8,11 +8,11 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Restore to different hardware ("driver swap"). A Windows restored or cloned from ANOTHER PC usually stops with the
     // INACCESSIBLE_BOOT_DEVICE blue screen on the new one, because the new disk controller's driver is either missing or
-    // not set to load at boot. This makes such a Windows start on the PC DriveCloner is running on, with Windows' own tools:
+    // not set to load at boot. This makes such a Windows start on the PC Bedrock is running on, with Windows' own tools:
     //   1. DISM /Image /Add-Driver adds drivers offline: this PC model's driver pack, a shared "Common" pack, the
     //      drivers the running system (rescue USB or Windows) loaded for THIS PC, and any folder the user picks;
     //   2. reg.exe loads the restored Windows' SYSTEM hive and sets Windows' own disk controller drivers (AHCI, NVMe,
@@ -123,7 +123,7 @@ namespace DriveCloner
             return folders;
         }
 
-        // Windows installations DriveCloner can fix: every lettered volume with Windows\System32, except the running one.
+        // Windows installations Bedrock can fix: every lettered volume with Windows\System32, except the running one.
         public static List<string> FindWindows()
         {
             List<string> roots = new List<string>();
@@ -347,7 +347,7 @@ namespace DriveCloner
             chkModel.Checked = Options.ModelPack && (pack != null || common != null);
             chkModel.Enabled = pack != null || common != null;
             chkModel.SetBounds(16, y, 588, 22);
-            Label lm = Hint(pack ?? common ?? "Put one in DriverPacks\\<Manufacturer>\\<Model> next to DriveCloner.exe, next to the image, or on any drive.", y + 22);
+            Label lm = Hint(pack ?? common ?? "Put one in DriverPacks\\<Manufacturer>\\<Model> next to Bedrock.exe, next to the image, or on any drive.", y + 22);
             y += 46;
 
             int mine = HardwareSwap.ThisPcDriverFolders().Count;
@@ -438,7 +438,7 @@ namespace DriveCloner
                 if (string.Equals(Path.GetFileName(p.TrimEnd('\\')), "Windows", StringComparison.OrdinalIgnoreCase)) p = Path.GetDirectoryName(p.TrimEnd('\\'));
                 if (!p.EndsWith("\\")) p += "\\";
                 if (!File.Exists(Path.Combine(p, @"Windows\System32\config\SYSTEM")))
-                { MessageBox.Show(this, "There is no Windows in " + p + ".", "DriveCloner"); return; }
+                { MessageBox.Show(this, "There is no Windows in " + p + ".", "Bedrock"); return; }
                 Target t = Describe(p);
                 cbTarget.Items.Add(t);
                 cbTarget.SelectedItem = t;
@@ -453,7 +453,7 @@ namespace DriveCloner
                 if (fb.ShowDialog(this) != DialogResult.OK) return;
                 string[] infs = new string[0];
                 try { infs = Directory.GetFiles(fb.SelectedPath, "*.inf", SearchOption.AllDirectories); } catch (Exception) { }
-                if (infs.Length == 0) { MessageBox.Show(this, "No .inf drivers are in that folder. Unpack the driver download first.", "DriveCloner"); return; }
+                if (infs.Length == 0) { MessageBox.Show(this, "No .inf drivers are in that folder. Unpack the driver download first.", "Bedrock"); return; }
                 if (!lbFolders.Items.Contains(fb.SelectedPath)) lbFolders.Items.Add(fb.SelectedPath);
             }
         }
@@ -463,7 +463,7 @@ namespace DriveCloner
             if (pickTarget)
             {
                 Target t = cbTarget.SelectedItem as Target;
-                if (t == null) { MessageBox.Show(this, "No other Windows was found on this PC's drives. Use Browse... to pick it.", "DriveCloner"); return; }
+                if (t == null) { MessageBox.Show(this, "No other Windows was found on this PC's drives. Use Browse... to pick it.", "Bedrock"); return; }
                 TargetRoot = t.Root;
             }
             Options.ModelPack = chkModel.Checked;
@@ -473,7 +473,7 @@ namespace DriveCloner
             Options.Folders.Clear();
             foreach (object o in lbFolders.Items) Options.Folders.Add((string)o);
             if (!Options.ModelPack && !Options.ThisPc && !Options.FullPack && !Options.StorageFix && Options.Folders.Count == 0)
-            { MessageBox.Show(this, "Pick at least one thing to do.", "DriveCloner"); return; }
+            { MessageBox.Show(this, "Pick at least one thing to do.", "Bedrock"); return; }
             DialogResult = DialogResult.OK;
         }
 

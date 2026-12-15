@@ -7,7 +7,7 @@ using System.Management;
 using System.Text;
 using System.Windows.Forms;
 
-namespace DriveCloner
+namespace Bedrock
 {
     // Partition manager: the layout of every disk (from Windows' Storage WMI, which the rescue USB has through
     // WinPE-StorageWMI) and the changes, done by Windows' own diskpart. Nothing here writes to a disk by itself.
@@ -170,11 +170,11 @@ namespace DriveCloner
                     }
                 if (!pe && (p.IsBoot || p.IsSystem)) { p.Protected = true; p.ProtectedWhy = "the running Windows starts from it"; }
                 if (p.Letter != '\0' && p.Letter == winLetter) { p.Protected = true; p.ProtectedWhy = "it is this PC's running Windows"; }
-                if (p.Letter != '\0' && p.Letter == appLetter) { p.Protected = true; p.ProtectedWhy = "DriveCloner is running from it"; }
+                if (p.Letter != '\0' && p.Letter == appLetter) { p.Protected = true; p.ProtectedWhy = "Bedrock is running from it"; }
                 d.Parts.Add(p);
             }
 
-            // In the rescue USB: the stick it started from (it holds DriveClonerPE.iso) is the user's way back in - keep it.
+            // In the rescue USB: the stick it started from (it holds BedrockPE.iso) is the user's way back in - keep it.
             if (pe)
                 foreach (PmDisk d in disks)
                     foreach (PmPart p in d.Parts)
@@ -190,10 +190,10 @@ namespace DriveCloner
             return disks;
         }
 
-        // A drive holding DriveCloner's rescue image: the boot USB the rescue started from.
+        // A drive holding Bedrock's rescue image: the boot USB the rescue started from.
         public static bool IsRescueStick(char letter)
         {
-            try { return File.Exists(letter + @":\DriveClonerPE.iso"); } catch (Exception) { return false; }
+            try { return Legacy.AnyExists(letter + @":\", "BedrockPE.iso"); } catch (Exception) { return false; }
         }
 
         // Mark logical partitions and fill the gaps between partitions with free-space entries.
@@ -414,7 +414,7 @@ namespace DriveCloner
 
         private static string RunDiskpart(string commands)
         {
-            string script = Path.Combine(Path.GetTempPath(), "drivecloner-pm-" + Guid.NewGuid().ToString("N") + ".txt");
+            string script = Path.Combine(Path.GetTempPath(), "bedrock-pm-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllText(script, commands, Encoding.ASCII);
             try
             {
