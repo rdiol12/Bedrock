@@ -351,4 +351,56 @@ namespace Bedrock
             Theme.Apply(this);
         }
     }
+
+    // Asks for the rescue-PE source and when to do it, then builds a "peboot" job. The agent on each target stages the
+    // PE, pins the PC's identity so it re-registers to this console, and reboots into it - no one at the machine.
+    internal sealed class PeBootDialog : Form
+    {
+        private readonly TextBox txtSource = new TextBox();
+        private readonly FleetTimingPanel timing = new FleetTimingPanel();
+
+        public PeBootDialog(string target)
+        {
+            Text = "Boot " + target + " into the rescue PE";
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false; MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(600, 360);
+
+            Label sub = new Label();
+            sub.Text = "Reboots the PC into the Bedrock rescue PE over the network, with no one at the machine. In PE it " +
+                       "re-registers to this console, so you keep viewing and deploying to it from here.";
+            sub.ForeColor = Theme.Sub; sub.SetBounds(18, 12, 564, 40);
+
+            Label l1 = new Label(); l1.Text = "PE source"; l1.SetBounds(18, 60, 90, 20);
+            txtSource.SetBounds(112, 58, 470, 24); txtSource.Text = "\\\\server\\bedrock\\pe";
+
+            Label hint = new Label();
+            hint.Text = "A folder or share the PC can reach that holds boot.wim and boot.sdi (an extracted Bedrock rescue ISO), " +
+                        "or the BedrockPE.iso itself. For PCs that are powered OFF, wake them first (Wake), or for a bare " +
+                        "PC use Network boot (PXE).";
+            hint.ForeColor = Theme.Sub; hint.SetBounds(112, 86, 470, 56);
+
+            timing.SetBounds(18, 150, 564, 150);
+
+            Button ok = new FluentButton(); ok.Text = "Boot to PE"; ((FluentButton)ok).Primary = true;
+            ok.SetBounds(392, 318, 110, 30); ok.DialogResult = DialogResult.OK;
+            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(508, 318, 74, 30);
+            cancel.DialogResult = DialogResult.Cancel;
+            AcceptButton = ok; CancelButton = cancel;
+
+            Controls.AddRange(new Control[] { sub, l1, txtSource, hint, timing, ok, cancel });
+            Theme.Apply(this);
+        }
+
+        public FleetJob BuildJob(out string error)
+        {
+            error = null;
+            string src = txtSource.Text.Trim();
+            if (src.Length == 0) { error = "Enter the PE source (a folder/share with boot.wim, or the rescue ISO)."; return null; }
+            FleetJob j = new FleetJob { Kind = FleetJobKind.PeBoot, Image = src, Title = "Boot to rescue PE" };
+            if (!timing.Apply(j, out error)) return null;
+            return j;
+        }
+    }
 }

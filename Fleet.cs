@@ -185,6 +185,27 @@ namespace Bedrock
             return ips;
         }
 
+        // The MAC of the active wired interface we would wake with Wake-on-LAN (Ethernet preferred over Wi-Fi), as
+        // "AA-BB-CC-DD-EE-FF". The console stores it so it can wake this PC while it is powered off.
+        public static string PrimaryMac()
+        {
+            string wifi = "";
+            try
+            {
+                foreach (NetworkInterface n in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (n.NetworkInterfaceType == NetworkInterfaceType.Loopback || n.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    byte[] b = n.GetPhysicalAddress().GetAddressBytes();
+                    if (b == null || b.Length != 6) continue;
+                    string mac = BitConverter.ToString(b);   // "AA-BB-CC-DD-EE-FF"
+                    if (n.NetworkInterfaceType == NetworkInterfaceType.Ethernet && n.OperationalStatus == OperationalStatus.Up) return mac;
+                    if (wifi.Length == 0 && n.OperationalStatus == OperationalStatus.Up) wifi = mac;
+                }
+            }
+            catch (Exception) { }
+            return wifi;
+        }
+
         private static readonly char[] PwChars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789".ToCharArray();
         public static string RandomPassword(int len)
         {

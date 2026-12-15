@@ -542,7 +542,8 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
 - **Non-disruptive software deployment.** **Install software…** pushes an installer or script to a PC and the agent
   runs it **silently in the background** — no window, no stolen focus, below-normal priority — so whoever is studying
   on the PC is not interrupted. For each job you choose *when it may start*:
-  - **Run now, quietly** (the install is silent, so it never pops up for the user);
+  - **Run now** (realtime push);
+  - **At a time you pick** (a date/time — e.g. after hours);
   - **Only once the PC has had no keyboard/mouse for N minutes** (idle gating); or
   - **During a maintenance window** (e.g. 02:00–05:00) **and only when the PC is not in use**.
 
@@ -550,6 +551,14 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
   moment (idle or the window). Silent switches are filled in automatically by type (`.msi` → `msiexec /qn /norestart`,
   `.msu` → `wusa /quiet /norestart`, `.cab` → DISM, `.ps1`/`.cmd` run hidden; for an `.exe` you type the vendor's quiet
   switch). Exit code **3010** is understood as "installed, reboot needed".
+- **By name, by class, in bulk.** The console lists each PC by its **Windows name**. Tag PCs with a **class** (e.g.
+  *Lab 2*); they group under it, and a deploy or install can target the **whole class** (or any multi-selection) at once.
+- **Remote boot into the rescue PE.** **Boot to PE…** tells the marked PCs' agents to reboot into the Bedrock rescue
+  PE over the network, with no one at the machine: the agent stages the PE, pins the PC's identity so it **re-registers
+  to the console as the same PC**, sets a one-time boot entry and reboots. In PE you keep viewing it and can push a
+  deploy/copy-WIM to it, then it comes back to Windows — all from the console. PCs that are **powered off** can be woken
+  with **Wake** (Wake-on-LAN, using the MAC they reported while online); a bare PC that was never enrolled uses
+  **Network boot (PXE)** instead.
 - **Jobs…** shows a PC's **pending / waiting / running / applied / failed** jobs with the time each was queued,
   started and finished, and lets you cancel one that has not started yet.
 - **Light on the PC.** The agent sits idle between relaxed ~30-second check-ins and uses CPU/network only while it is
@@ -614,7 +623,8 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 | `Undelete.cs`, `UndeleteForm.cs` | Recover deleted files: NTFS / FAT / exFAT readers, Recycle Bin, the window. |
 | `UndeleteSelfTest.cs` | `/undelete-selftest`, the check CI runs on NTFS, FAT32 and exFAT drives. |
 | `Fleet.cs` | Managed-PC fleet: settings, PC identity, the agent↔console text protocol, TightVNC password helper. |
-| `FleetJobs.cs` | Shared job model: deploy/install/command, the timing policy, the pure quiet-moment gate, silent-switch and launch-command helpers. |
+| `FleetJobs.cs` | Shared job model: deploy/install/command/peboot, the timing policy (now/at-a-time/idle/window), the pure quiet-moment gate, silent-switch and launch-command helpers. |
+| `FleetPeBoot.cs` | Remote boot into the rescue PE (stage PE, pin identity, one-time BCD boot entry, reboot) and Wake-on-LAN; pure helpers (magic packet, BCD lines, PE identity file) are self-tested. |
 | `FleetServer.cs`, `FleetServerForm.cs` | The master console: HTTP roster/job server and its window (view screen, install software, deploy, copy-WIM, jobs, remove). |
 | `FleetConsoleDeploy.cs` | Console UI for non-disruptive deployment: the "Install software" dialog and the per-PC Jobs window. |
 | `FleetAgent.cs`, `FleetBanner.cs` | The visible, lightweight agent (tray, register, poll, on-demand VNC, silent gated installs, deferred reboot, install/uninstall) and the "being viewed" banner. |

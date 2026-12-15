@@ -150,6 +150,37 @@ namespace Bedrock
             that(!FleetLaunch.IsSuccess(codes, 1603), "exit: an unlisted non-reboot code is a failure");
             that(FleetLaunch.IsRebootCode(3010) && FleetLaunch.IsRebootCode(1641) && !FleetLaunch.IsRebootCode(0), "exit: reboot-code detection");
 
+            // ---------- remote rescue-PE boot + Wake-on-LAN ----------
+            byte[] wol = FleetPeBoot.WolPacket("AA-BB-CC-DD-EE-FF");
+            that(wol != null && wol.Length == 102, "WoL: magic packet is 102 bytes");
+            if (wol != null)
+            {
+                bool sync = wol[0] == 0xFF && wol[1] == 0xFF && wol[2] == 0xFF && wol[3] == 0xFF && wol[4] == 0xFF && wol[5] == 0xFF;
+                that(sync, "WoL: starts with 6 x 0xFF");
+                that(wol[6] == 0xAA && wol[7] == 0xBB && wol[11] == 0xFF, "WoL: MAC follows (first repetition)");
+                that(wol[96] == 0xAA && wol[101] == 0xFF, "WoL: MAC repeated to the 16th (last) time");
+            }
+            that(FleetPeBoot.WolPacket("AABBCCDDEEFF") != null, "WoL: accepts a MAC with no separators");
+            that(FleetPeBoot.WolPacket("00:11:22:33:44:55") != null, "WoL: accepts colon separators");
+            that(FleetPeBoot.WolPacket("nope") == null, "WoL: rejects a bad MAC");
+
+            string[] ram = FleetPeBoot.RamdiskSetup("C:", "pe");
+            that(ram.Length == 3 && ram[0].Contains("{ramdiskoptions}"), "PE boot: ramdisk options created");
+            that(ram[1].Contains("ramdisksdidevice partition=C:") && ram[2].EndsWith("\\pe\\boot.sdi"), "PE boot: sdi device + path");
+
+            string[] uefi = FleetPeBoot.LoaderSetup("{abc}", "C:", "pe", true);
+            that(uefi[0] == "/set {abc} device ramdisk=[C:]\\pe\\boot.wim,{ramdiskoptions}", "PE boot: ramdisk device points at boot.wim");
+            that(Array.IndexOf(uefi, "/set {abc} path \\windows\\system32\\boot\\winload.efi") >= 0, "PE boot: UEFI uses winload.efi");
+            that(Array.IndexOf(uefi, "/set {abc} winpe yes") >= 0 && uefi[uefi.Length - 1] == "/bootsequence {abc}", "PE boot: winpe + one-time bootsequence");
+            string[] bios = FleetPeBoot.LoaderSetup("{abc}", "C:", "pe", false);
+            that(Array.IndexOf(bios, "/set {abc} path \\windows\\system32\\boot\\winload.exe") >= 0, "PE boot: BIOS uses winload.exe");
+
+            FleetSettings fs = new FleetSettings { ServerUrl = "http://10.0.0.5:47600/", Token = "tok", PcId = "pcid-123", PcName = "LAB2-07" };
+            string ini = FleetPeBoot.PeIni(fs);
+            that(ini.Contains("enabled=1") && ini.Contains("server=http://10.0.0.5:47600/") && ini.Contains("token=tok"), "PE ini: server + token + enabled");
+            that(ini.Contains("id=pcid-123") && ini.Contains("name=LAB2-07"), "PE ini: pins the PC's identity so it re-registers as itself");
+            that(ini.Contains("tray=0"), "PE ini: tray off in PE");
+
             log(failed == 0 ? "All non-disruptive-deployment checks passed." : (failed + " check(s) failed."));
             return failed;
         }

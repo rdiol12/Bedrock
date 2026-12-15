@@ -17,7 +17,7 @@ namespace Bedrock
 
     internal sealed class FleetPc
     {
-        public string Id = "", Name = "", Model = "", Os = "", Ip = "";
+        public string Id = "", Name = "", Model = "", Os = "", Ip = "", Mac = "";
         public string Group = "";            // a class/group label the admin assigns (e.g. "Lab 2"); "" = unassigned
         public bool Pe;
         public bool VncReady;
@@ -183,6 +183,7 @@ namespace Bedrock
                 p.Pe = Fleet.Get(f, "pe") == "1";
                 p.VncPassword = Or(Fleet.Get(f, "vncpw"), p.VncPassword);
                 p.Ip = ClientIp(f, ctx);
+                p.Mac = Or(Fleet.Get(f, "mac"), p.Mac);
                 p.Seen = DateTime.UtcNow;
             }
             SaveRoster();
@@ -205,6 +206,7 @@ namespace Bedrock
                 p.VncReady = Fleet.Get(f, "vnc") == "1";
                 p.VncPassword = Or(Fleet.Get(f, "vncpw"), p.VncPassword);
                 p.Ip = ClientIp(f, ctx);
+                p.Mac = Or(Fleet.Get(f, "mac"), p.Mac);
                 p.Seen = DateTime.UtcNow;
 
                 // Live state the agent reports every poll while it holds a job: "id|state|note".
@@ -318,6 +320,7 @@ namespace Bedrock
             try { file = System.IO.Path.GetFileName(j.Image ?? ""); } catch (Exception) { }
             if (j.Kind == FleetJobKind.Deploy) return "deploy " + file;
             if (j.Kind == FleetJobKind.Install) return "install " + file;
+            if (j.Kind == FleetJobKind.PeBoot) return "boot to rescue PE";
             return "run " + file;
         }
 
@@ -378,6 +381,16 @@ namespace Bedrock
             return ok;
         }
 
+        // Sends a Wake-on-LAN packet to a powered-off PC, using the MAC it reported while it was last online. The PC's
+        // firmware must have Wake-on-LAN enabled. Returns a short result for the log.
+        public string WakePc(string pcId)
+        {
+            string mac;
+            lock (gate) { FleetPc p; mac = pcs.TryGetValue(pcId, out p) ? p.Mac : null; }
+            if (string.IsNullOrEmpty(mac)) return "no MAC on record for this PC (it must have checked in at least once)";
+            return FleetPeBoot.SendWol(mac);
+        }
+
         // Tags a PC with a class/group label (or clears it with ""). Persisted in the roster.
         public void SetGroup(string pcId, string group)
         {
@@ -413,7 +426,7 @@ namespace Bedrock
                           .Append(Fleet.Enc(p.Model)).Append('\t').Append(Fleet.Enc(p.Os)).Append('\t')
                           .Append(Fleet.Enc(p.Ip)).Append('\t').Append(Fleet.Enc(p.VncPassword)).Append('\t')
                           .Append(p.FirstSeen.ToString("o", CultureInfo.InvariantCulture)).Append('\t')
-                          .Append(Fleet.Enc(p.Group)).Append("\n");
+                          .Append(Fleet.Enc(p.Group)).Append('\t').Append(Fleet.Enc(p.Mac)).Append("\n");
                 File.WriteAllText(Path.Combine(DataDir, "roster.txt"), sb.ToString(), Encoding.UTF8);
             }
             catch (Exception) { }
@@ -436,6 +449,7 @@ namespace Bedrock
                         DateTime t;
                         if (c.Length >= 7 && DateTime.TryParse(c[6], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out t)) p.FirstSeen = t;
                         if (c.Length >= 8) p.Group = Fleet.Dec(c[7]);
+                        if (c.Length >= 9) p.Mac = Fleet.Dec(c[8]);
                         p.Seen = DateTime.MinValue;   // offline until it checks in again
                         pcs[p.Id] = p;
                     }

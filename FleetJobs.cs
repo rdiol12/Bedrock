@@ -20,6 +20,7 @@ namespace Bedrock
         public const string Deploy = "deploy";   // apply a whole-disk image (the original PR #56 job)
         public const string Install = "install"; // run an installer (.msi/.exe/.msu/...) with its silent switches
         public const string Command = "command"; // run a program / script quietly (e.g. a .cmd/.ps1 update step)
+        public const string PeBoot = "peboot";   // reboot this PC into the Bedrock rescue PE over the network
     }
 
     // When the agent is allowed to START a job. The point is to not interrupt someone studying on the PC.

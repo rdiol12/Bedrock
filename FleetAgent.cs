@@ -183,7 +183,34 @@ namespace Bedrock
             // Prefer the installed copy; fall back to the folder next to the running exe (in-place / rescue USB).
             string inst = Path.Combine(Fleet.InstalledDir, Fleet.IniName);
             if (File.Exists(inst)) return Fleet.InstalledDir;
+            if (File.Exists(Path.Combine(Fleet.AppFolder, Fleet.IniName))) return Fleet.AppFolder;
+            // In the rescue PE after a remote "boot to PE": the Windows agent staged our identity on a fixed disk at
+            // <drive>\Bedrock\pe\fleet.ini. Find it so the PE registers to the console as the same PC.
+            if (Fleet.IsWinPe())
+            {
+                string staged = FindStagedPeConfig();
+                if (staged != null) return staged;
+            }
             return Fleet.AppFolder;
+        }
+
+        private static string FindStagedPeConfig()
+        {
+            try
+            {
+                foreach (DriveInfo d in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (!d.IsReady || d.DriveType != DriveType.Fixed) continue;
+                        string dir = Path.Combine(Path.Combine(d.RootDirectory.FullName, "Bedrock"), FleetPeBoot.StageDirName);
+                        if (File.Exists(Path.Combine(dir, Fleet.IniName))) return dir;
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+            return null;
         }
 
         public static FleetSettings LoadConfig() { return FleetSettings.Load(ConfigFolder()); }
@@ -323,6 +350,7 @@ namespace Bedrock
             b.Append("&id=").Append(Fleet.Enc(s.PcId));
             b.Append("&name=").Append(Fleet.Enc(s.PcName));
             b.Append("&ips=").Append(Fleet.Enc(string.Join(",", Fleet.LocalIps().ToArray())));
+            b.Append("&mac=").Append(Fleet.Enc(Fleet.PrimaryMac()));
             b.Append("&pe=").Append(Fleet.IsWinPe() ? "1" : "0");
             b.Append("&vncpw=").Append(Fleet.Enc(s.VncPassword));
             if (withState)
@@ -438,6 +466,15 @@ namespace Bedrock
             log(Short(job) + ": running now");
             string result;
             bool ok, rebootNeeded;
+            if (job.Kind == FleetJobKind.PeBoot)
+            {
+                // Stage the rescue PE (pinning this PC's identity so it re-registers as the same PC) and reboot into it.
+                // This goes down, so report the result before the reboot and stop holding the job.
+                bool booted = FleetPeBoot.StageAndReboot(s, job.Image, log);
+                if (booted) { pendingJobResult = job.Id + "|ok|" + Trim("booting into the rescue PE; it will re-register to the console"); active = null; return; }
+                Finish(job, false, "could not set the rescue-PE boot (needs admin and the PE boot files)");
+                return;
+            }
             if (job.Kind == FleetJobKind.Deploy)
             {
                 ok = RunDeploy(job, out result);

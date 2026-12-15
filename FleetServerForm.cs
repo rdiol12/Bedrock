@@ -19,7 +19,7 @@ namespace Bedrock
         private readonly Label lblTitle = new Label(), lblSub = new Label(), lblServer = new Label();
         private readonly Button btnView = new FluentButton(), btnInstall = new FluentButton(), btnDeploy = new FluentButton(),
                                btnCopyWim = new FluentButton(), btnJobs = new FluentButton(), btnClass = new FluentButton(),
-                               btnRemove = new FluentButton();
+                               btnPe = new FluentButton(), btnWake = new FluentButton(), btnRemove = new FluentButton();
         private readonly TextBox log = new TextBox();
         private readonly Timer refresh = new Timer();
         private Font titleFont;
@@ -32,8 +32,8 @@ namespace Bedrock
         {
             Text = "Managed PCs - Bedrock fleet console";
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(820, 560);
-            MinimumSize = new Size(700, 460);
+            ClientSize = new Size(940, 560);
+            MinimumSize = new Size(900, 460);
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
 
             titleFont = new Font(Font.FontFamily, Font.SizeInPoints + 5f, FontStyle.Bold);
@@ -66,6 +66,8 @@ namespace Bedrock
             btnCopyWim.Text = "Copy WIM...";
             btnJobs.Text = "Jobs...";
             btnClass.Text = "Set class...";
+            btnPe.Text = "Boot to PE...";
+            btnWake.Text = "Wake";
             btnRemove.Text = "Remove";
             btnView.Click += delegate { ToggleView(); };
             btnInstall.Click += delegate { PushInstall(); };
@@ -73,6 +75,8 @@ namespace Bedrock
             btnCopyWim.Click += delegate { PushDeploy(true); };
             btnJobs.Click += delegate { ShowJobs(); };
             btnClass.Click += delegate { SetClass(); };
+            btnPe.Click += delegate { PushPeBoot(); };
+            btnWake.Click += delegate { WakeSelected(); };
             btnRemove.Click += delegate { RemoveSelected(); };
 
             log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical;
@@ -80,11 +84,11 @@ namespace Bedrock
             log.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
             log.BackColor = Theme.Cur.Card;
 
-            foreach (Button b in new Button[] { btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnClass, btnRemove }) b.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            foreach (Button b in new Button[] { btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnClass, btnPe, btnWake, btnRemove }) b.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             LayoutButtons();
             Resize += delegate { LayoutButtons(); };
 
-            Controls.AddRange(new Control[] { lblTitle, lblSub, lblServer, list, btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnClass, btnRemove, log });
+            Controls.AddRange(new Control[] { lblTitle, lblSub, lblServer, list, btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnClass, btnPe, btnWake, btnRemove, log });
 
             server.Changed += delegate { try { BeginInvoke((MethodInvoker)RefreshList); } catch (Exception) { } };
             server.Log += delegate(string line) { try { BeginInvoke((MethodInvoker)delegate { AddLog(line); }); } catch (Exception) { } };
@@ -102,14 +106,16 @@ namespace Bedrock
 
         private void LayoutButtons()
         {
-            int y = list.Bottom + 10, h = 30, x = 20;
-            btnView.SetBounds(x, y, 104, h); x += 109;
-            btnInstall.SetBounds(x, y, 128, h); x += 133;
-            btnDeploy.SetBounds(x, y, 110, h); x += 115;
-            btnCopyWim.SetBounds(x, y, 90, h); x += 95;
-            btnJobs.SetBounds(x, y, 66, h); x += 71;
-            btnClass.SetBounds(x, y, 86, h); x += 91;
-            btnRemove.SetBounds(x, y, 78, h);
+            int y = list.Bottom + 10, h = 30, x = 20, g = 5;
+            btnView.SetBounds(x, y, 100, h); x += 100 + g;
+            btnInstall.SetBounds(x, y, 126, h); x += 126 + g;
+            btnDeploy.SetBounds(x, y, 108, h); x += 108 + g;
+            btnCopyWim.SetBounds(x, y, 88, h); x += 88 + g;
+            btnJobs.SetBounds(x, y, 60, h); x += 60 + g;
+            btnClass.SetBounds(x, y, 84, h); x += 84 + g;
+            btnPe.SetBounds(x, y, 100, h); x += 100 + g;
+            btnWake.SetBounds(x, y, 60, h); x += 60 + g;
+            btnRemove.SetBounds(x, y, 76, h);
         }
 
         private void StartServer()
@@ -215,6 +221,10 @@ namespace Bedrock
             btnCopyWim.Enabled = online >= 1;
             btnJobs.Enabled = sel.Count == 1;
             btnClass.Enabled = sel.Count >= 1;
+            btnPe.Enabled = online >= 1;                                   // ask running Windows agents to boot to PE
+            int wakeable = 0;
+            foreach (FleetPc p in sel) if (!p.Online && p.Mac.Length > 0) wakeable++;
+            btnWake.Enabled = wakeable >= 1;                               // Wake-on-LAN offline PCs we have a MAC for
             btnRemove.Enabled = sel.Count >= 1;
             FleetPc one = sel.Count == 1 ? sel[0] : null;
             btnView.Text = one != null && one.ViewWanted ? "Stop viewing" : "View screen";
@@ -332,6 +342,44 @@ namespace Bedrock
                 AddLog("Queued " + (d.IsWim ? "copy-WIM" : "deploy") + " of " + tpl.Image + " to disk " + tpl.Disk + " on " +
                        TargetText(targets) + " (" + tpl.TimingText() + "). The agent will run it and report back.");
             }
+        }
+
+        // Ask the selected (running-Windows) PCs to reboot into the Bedrock rescue PE over the network. In PE they
+        // re-register to this console as the same PC, so viewing and deploy keep working from afar.
+        private void PushPeBoot()
+        {
+            List<FleetPc> targets = SelectedPcs(true);
+            if (targets.Count == 0) return;
+            using (PeBootDialog d = new PeBootDialog(TargetText(targets)))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                string err;
+                FleetJob tpl = d.BuildJob(out err);
+                if (tpl == null)
+                {
+                    MessageBox.Show(this, err, "Boot to rescue PE", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                foreach (FleetPc p in targets) server.QueueJob(p.Id, tpl.CloneForQueue());
+                AddLog("Asked " + TargetText(targets) + " to boot into the rescue PE (" + tpl.TimingText() +
+                       "). Each will re-register from PE; keep viewing and deploying from here.");
+            }
+        }
+
+        // Wake-on-LAN the selected offline PCs (using the MAC each reported while online). For a bare PC that was never
+        // enrolled, use Network boot (PXE) instead - this only wakes PCs the console already knows.
+        private void WakeSelected()
+        {
+            List<FleetPc> sel = SelectedPcs(false);
+            int tried = 0;
+            foreach (FleetPc p in sel)
+            {
+                if (p.Online || p.Mac.Length == 0) continue;
+                string r = server.WakePc(p.Id);
+                AddLog(p.Name + ": " + r + (p.Mac.Length > 0 ? " (" + p.Mac + ")" : ""));
+                tried++;
+            }
+            if (tried == 0) AddLog("Select one or more offline PCs that have checked in before (so their MAC is known) to wake them.");
         }
 
         // Tag the selected PCs with a class/group label (or clear it) so they group together and can be targeted at once.
