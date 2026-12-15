@@ -5,7 +5,7 @@ from its own bootable **WinPE "rescue USB"**, even when its Windows won't boot.
 
 > Bedrock was called **DriveCloner** until December 2026. Nothing you made with it is lost: at its first
 > start Bedrock moves the old settings (`HKCU\Software\DriveCloner`, `%LOCALAPPDATA%\DriveCloner`,
-> `%ProgramData%\DriveCloner`) to the new name and re-registers scheduled backups, and it still finds
+> `%ProgramData%\DriveCloner`) to the new name and removes the tasks of the old Scheduled backups page, and it still finds
 > what the old name left on drives: `DriveCloner-tools`, `DriveClonerPE.iso` on the boot USB, registry /
 > SID / boot backups, the "DriveCloner Rescue" boot-menu entry, saved shares, resume files and vault
 > backups. Saved passwords keep working. Rebuild the rescue ISO once to get the new name inside it.
@@ -176,7 +176,7 @@ USB-Ethernet / phone tether).
 
 ### Network shares by PC name
 
-The **Network (SMB)...** dialogs (backup, restore, scheduled backups) take a PC name as well as an IP:
+The **Network (SMB)...** dialogs (backup, restore) take a PC name as well as an IP:
 `\\Ron-pc`, `\\Ron-pc\Backups`, `Ron-pc`, `//Ron-pc/Backups` or `smb://Ron-pc/Backups`. With just the
 PC name, *Test connection* signs in and lists that PC's shared folders to pick from. *Find PCs...* lists
 the PCs and NAS boxes on the network that share files.
@@ -478,39 +478,25 @@ Works the same in full Windows and in the rescue USB (plain Win32 file I/O, no e
 
 ---
 
-## Scheduled backups
+## Command-line backups
 
-The **Scheduled backups** page backs up a drive automatically every day, week or month. Each schedule
-is registered with the built-in **Windows Task Scheduler** and runs as the system account, so nobody
-has to be signed in. It can wake the PC from sleep and catch up a run the PC was off for.
+`Bedrock.exe /backup` makes the same backup as the **Back up a drive** page, with no window. It works in
+Windows and in the rescue USB, so it fits a script, a startup script on the USB, or a task you set up
+yourself in Windows Task Scheduler (run it as administrator / SYSTEM).
 
 - **What:** an exact copy of the whole drive (`.vhd`/`.img`, uses a shadow copy, so it works for the
-  running Windows) or one partition as `.wim`.
-- **Where:** a folder on another drive, or a network share (`\\server\share`, with a user and password
-  stored encrypted for this PC). The backup drive is found by its volume serial number, so it still
-  works when its drive letter changes. The source drive is found by its serial number.
-- **How many:** keeps the newest N backups (`<name> yyyy-MM-dd HHmm.vhd`) and deletes older ones, only
-  after the new backup has succeeded.
-- **Result:** the page shows the last run (OK / failed) and the next run; each run leaves a report in
-  `%ProgramData%\Bedrock\reports`.
-
-Schedules live in `%ProgramData%\Bedrock\Schedules` (Administrators and SYSTEM only), and the task
-runs a copy of the exe at `%ProgramData%\Bedrock\Bedrock.exe`, so moving or deleting the
-downloaded exe does not break it.
-
-**In the rescue USB** there is no Task Scheduler, so schedules cannot start by themselves. The page
-lists the schedules saved in the PC's Windows and **Run now** runs one. The command line works the
-same in both places, for example from a startup script:
+  running Windows) or one partition as `.wim` (`/wim:<letter>`).
+- **Where:** a folder on another drive, or a network share that is already connected.
+- **How many:** `/keep:N` keeps the newest N backups (`<name> yyyy-MM-dd HHmm.vhd`) and deletes older
+  ones, only after the new backup has succeeded.
 
 ```cmd
 Bedrock.exe /backup /disk:0 /to:E:\Backups /keep:3          exact copy of disk 0
 Bedrock.exe /backup /disk:S5GXNF0R123456 /to:E:\Backups /wim:D   partition D: as .wim (disk by serial)
-Bedrock.exe /schedule "Windows drive"                          run a saved schedule now
-Bedrock.exe /schedules                                         list saved schedules
 ```
 
-Exit codes: 0 OK, 1 failed, 2 bad command, 3 not administrator, 4 another scheduled backup is
-running, 5 cancelled. From the command line the report is also saved next to the backup. In a
+Exit codes: 0 OK, 1 failed, 2 bad command, 3 not administrator, 4 another command-line backup
+is running, 5 cancelled. From the command line the report is also saved next to the backup. In a
 batch file use `start /wait "" Bedrock.exe /backup ...` so the script waits and `%ERRORLEVEL%` is set.
 
 ---
@@ -560,7 +546,7 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 |------|---------|
 | `Bedrock.cs` | Main application (UI, backup/restore/clone, WinPE builder, Wi-Fi, drivers). |
 | `ImagingHelpers.cs` | Disk imaging / capture / apply helpers. |
-| `Schedule.cs` | Scheduled backups (Task Scheduler), the `/backup` and `/schedule` command line. |
+| `BackupCli.cs` | The `/backup` command line (no window). |
 | `DriverPack.cs`, `DriverPackForm.cs` | Full driver pack: SDIO download, hardware-ID index, load-at-boot, Tools → Driver pack. |
 | `Resume.cs` | Resume after failure: reconnect-and-continue file I/O and resume journals for image backups/restores. |
 | `ImageHiveReader.cs`, `HiveHashExtractor.cs`, `PasswordCracker.cs` | Offline registry-hive reading and local-account tools. |

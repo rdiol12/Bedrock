@@ -124,7 +124,7 @@ preview it, and copy it to another drive.
 
 ## 6. More screens
 
-The [README](../README.md) describes the rest: scheduled and incremental backups, encrypted vaults,
+The [README](../README.md) describes the rest: command-line and incremental backups, encrypted vaults,
 the partition manager, disk health, BitLocker unlock, boot repair, RAM test, virus scan, speed test,
 network boot (PXE), the driver pack, remote access, password reset and the SID changer. All of them
 are in **All tools** and the Start menu.

@@ -69,9 +69,9 @@ namespace Bedrock
                 try { SetProcessDPIAware(); } catch (Exception) { }
             }
             Legacy.MigrateUser();                    // settings saved under the app's old name (DriveCloner)
-            if (IsAdmin()) Legacy.MigrateMachine();  // %ProgramData% and scheduled backups, same
+            if (IsAdmin()) Legacy.MigrateMachine();  // %ProgramData%, and removes the old scheduled-backup tasks
             Theme.PrepareFonts();
-            // Command line (scheduled task, scripts, the rescue USB): Bedrock.exe /backup ..., /schedule "<name>". No window.
+            // Command line (scripts, the rescue USB): Bedrock.exe /backup ... No window.
             if (Cli.Wants(args)) return Cli.Run(args, IsAdmin());
             // "/startmenu": write the rescue USB's categorized Start menu (ToolCatalog) and exit. No window.
             if (Array.Exists(args, delegate(string a) { return a.Equals("/startmenu", StringComparison.OrdinalIgnoreCase); }))
