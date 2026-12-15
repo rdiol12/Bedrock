@@ -63,6 +63,13 @@ namespace Bedrock
             FleetJob zero = new FleetJob { Gate = FleetGate.Window, WindowStartMin = 180, WindowEndMin = 180 };
             that(FleetGateLogic.MayStart(zero, D(12,0), 0, false).Start, "window start==end: treated as always");
 
+            // ---------- "at a time I pick" gate ----------
+            FleetJob at = new FleetJob { Gate = FleetGate.At, WhenUtc = D(3, 0).ToUniversalTime() };
+            that(!FleetGateLogic.MayStart(at, D(2, 59), 0, true).Start, "at 03:00: waits at 02:59 (even if idle)");
+            that(FleetGateLogic.MayStart(at, D(3, 0), 0, true).Start, "at 03:00: starts at 03:00 even while in use (admin chose it)");
+            that(FleetGateLogic.MayStart(at, D(9, 0), 0, true).Start, "at 03:00: starts later too (catch-up if PC was off)");
+            that(FleetGateLogic.MayStart(at, D(2, 0), 0, false).Reason.Length > 0, "at: a waiting result carries a reason");
+
             // ---------- deferred reboot ----------
             FleetJob rbNever = new FleetJob { Gate = FleetGate.Now, Reboot = FleetReboot.Never };
             that(!FleetGateLogic.MayReboot(rbNever, D(3,0), 99, false), "reboot 'never': never reboots");
@@ -95,6 +102,10 @@ namespace Bedrock
             that(back.IdleMinutes == 15, "round trip: idle minutes");
             that(back.SuccessCodes == "0,3010,1603", "round trip: success codes");
             that(back.Reboot == FleetReboot.IfNeeded, "round trip: reboot policy");
+
+            FleetJob sched = new FleetJob { Gate = FleetGate.At, WhenUtc = new DateTime(2027, 1, 2, 3, 4, 0, DateTimeKind.Utc) };
+            FleetJob schedBack = FleetJob.FromArgs(sched.Id, sched.Kind, sched.Image, sched.ToArgs());
+            that(schedBack.Gate == FleetGate.At && schedBack.WhenUtc == sched.WhenUtc, "round trip: scheduled time (UTC ticks)");
 
             FleetJob dep = new FleetJob { Kind = FleetJobKind.Deploy, Image = @"\\srv\img\win.wim", Disk = "1", Wim = true, Legacy = true, Index = "2" };
             FleetJob depBack = FleetJob.FromArgs(dep.Id, dep.Kind, dep.Image, dep.ToArgs());

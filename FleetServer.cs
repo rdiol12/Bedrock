@@ -18,6 +18,7 @@ namespace Bedrock
     internal sealed class FleetPc
     {
         public string Id = "", Name = "", Model = "", Os = "", Ip = "";
+        public string Group = "";            // a class/group label the admin assigns (e.g. "Lab 2"); "" = unassigned
         public bool Pe;
         public bool VncReady;
         public int VncPort = Fleet.VncPort;
@@ -377,6 +378,25 @@ namespace Bedrock
             return ok;
         }
 
+        // Tags a PC with a class/group label (or clears it with ""). Persisted in the roster.
+        public void SetGroup(string pcId, string group)
+        {
+            lock (gate) { FleetPc p; if (pcs.TryGetValue(pcId, out p)) p.Group = (group ?? "").Trim(); }
+            SaveRoster();
+            Raise();
+        }
+
+        // The distinct class/group labels currently in use, sorted, for the console's "set class" suggestions.
+        public List<string> Groups()
+        {
+            List<string> l = new List<string>();
+            lock (gate)
+                foreach (FleetPc p in pcs.Values)
+                    if (p.Group.Length > 0 && !l.Contains(p.Group)) l.Add(p.Group);
+            l.Sort(StringComparer.OrdinalIgnoreCase);
+            return l;
+        }
+
         private void Raise() { Action h = Changed; if (h != null) try { h(); } catch (Exception) { } }
         private void Say(string s) { Action<string> h = Log; if (h != null) try { h(s); } catch (Exception) { } }
 
@@ -392,7 +412,8 @@ namespace Bedrock
                         sb.Append(Fleet.Enc(p.Id)).Append('\t').Append(Fleet.Enc(p.Name)).Append('\t')
                           .Append(Fleet.Enc(p.Model)).Append('\t').Append(Fleet.Enc(p.Os)).Append('\t')
                           .Append(Fleet.Enc(p.Ip)).Append('\t').Append(Fleet.Enc(p.VncPassword)).Append('\t')
-                          .Append(p.FirstSeen.ToString("o", CultureInfo.InvariantCulture)).Append("\n");
+                          .Append(p.FirstSeen.ToString("o", CultureInfo.InvariantCulture)).Append('\t')
+                          .Append(Fleet.Enc(p.Group)).Append("\n");
                 File.WriteAllText(Path.Combine(DataDir, "roster.txt"), sb.ToString(), Encoding.UTF8);
             }
             catch (Exception) { }
@@ -414,6 +435,7 @@ namespace Bedrock
                         if (c.Length >= 6) p.VncPassword = Fleet.Dec(c[5]);
                         DateTime t;
                         if (c.Length >= 7 && DateTime.TryParse(c[6], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out t)) p.FirstSeen = t;
+                        if (c.Length >= 8) p.Group = Fleet.Dec(c[7]);
                         p.Seen = DateTime.MinValue;   // offline until it checks in again
                         pcs[p.Id] = p;
                     }

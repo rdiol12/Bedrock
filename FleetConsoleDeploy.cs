@@ -13,9 +13,8 @@ namespace Bedrock
     internal sealed class InstallSoftwareDialog : Form
     {
         private readonly TextBox txtTitle = new TextBox(), txtPath = new TextBox(), txtSilent = new TextBox();
-        private readonly TextBox txtIdle = new TextBox(), txtWinStart = new TextBox(), txtWinEnd = new TextBox();
         private readonly TextBox txtSuccess = new TextBox();
-        private readonly RadioButton rNow = new RadioButton(), rIdle = new RadioButton(), rWindow = new RadioButton();
+        private readonly FleetTimingPanel timing = new FleetTimingPanel();
         private readonly RadioButton rRebootNever = new RadioButton(), rRebootIf = new RadioButton(), rRebootAlways = new RadioButton();
         private readonly Label hint = new Label();
         private bool silentTouched;
@@ -26,7 +25,7 @@ namespace Bedrock
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(600, 486);
+            ClientSize = new Size(600, 512);
 
             Label sub = new Label();
             sub.Text = "Pushes an installer to this PC and runs it quietly in the background - no window and no focus change " +
@@ -46,27 +45,13 @@ namespace Bedrock
             hint.ForeColor = Theme.Sub; hint.SetBounds(134, 150, 448, 46);
             hint.Text = SilentSwitch.ExeHint();
 
-            // --- when may it start? ---
-            GroupBox gWhen = new GroupBox();
-            gWhen.Text = "When may it start (so a student is not interrupted)";
-            gWhen.SetBounds(18, 204, 564, 124);
-            rNow.Text = "Run now, quietly in the background";
-            rNow.SetBounds(14, 24, 400, 22); rNow.Checked = true;
-            rIdle.Text = "Only once the PC has had no keyboard/mouse for";
-            rIdle.SetBounds(14, 52, 320, 22);
-            txtIdle.SetBounds(338, 51, 44, 22); txtIdle.Text = "10";
-            Label lIdle = new Label(); lIdle.Text = "minutes"; lIdle.SetBounds(388, 54, 70, 20);
-            rWindow.Text = "During a maintenance window (and only when the PC is not in use):";
-            rWindow.SetBounds(14, 80, 420, 22);
-            txtWinStart.SetBounds(338, 102, 54, 22); txtWinStart.Text = "02:00";
-            Label lTo = new Label(); lTo.Text = "to"; lTo.SetBounds(398, 104, 20, 20);
-            txtWinEnd.SetBounds(418, 102, 54, 22); txtWinEnd.Text = "05:00";
-            gWhen.Controls.AddRange(new Control[] { rNow, rIdle, txtIdle, lIdle, rWindow, txtWinStart, lTo, txtWinEnd });
+            // --- when may it start? (shared timing control) ---
+            timing.SetBounds(18, 204, 564, 150);
 
             // --- reboot ---
             GroupBox gReboot = new GroupBox();
             gReboot.Text = "If a reboot is needed (never while the PC is in use)";
-            gReboot.SetBounds(18, 336, 564, 104);
+            gReboot.SetBounds(18, 362, 564, 104);
             rRebootNever.Text = "Never reboot - just report that one is needed";
             rRebootNever.SetBounds(14, 22, 520, 22); rRebootNever.Checked = true;
             rRebootIf.Text = "Reboot only if the installer asks for it, at a quiet moment";
@@ -75,18 +60,18 @@ namespace Bedrock
             rRebootAlways.SetBounds(14, 74, 520, 22);
             gReboot.Controls.AddRange(new Control[] { rRebootNever, rRebootIf, rRebootAlways });
 
-            Label l3 = new Label(); l3.Text = "OK exit codes"; l3.SetBounds(18, 450, 110, 20);
-            txtSuccess.SetBounds(134, 448, 90, 22); txtSuccess.Text = "0";
+            Label l3 = new Label(); l3.Text = "OK exit codes"; l3.SetBounds(18, 478, 110, 20);
+            txtSuccess.SetBounds(134, 476, 90, 22); txtSuccess.Text = "0";
             Label l3h = new Label(); l3h.Text = "Comma list (0 is success; 3010 = reboot needed, always accepted).";
-            l3h.ForeColor = Theme.Sub; l3h.SetBounds(232, 450, 350, 20);
+            l3h.ForeColor = Theme.Sub; l3h.SetBounds(232, 478, 350, 20);
 
             Button ok = new FluentButton(); ok.Text = "Push install"; ((FluentButton)ok).Primary = true;
-            ok.SetBounds(392, 448, 110, 28); ok.DialogResult = DialogResult.OK;
-            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(508, 448, 74, 28);
+            ok.SetBounds(392, 476, 110, 28); ok.DialogResult = DialogResult.OK;
+            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(508, 476, 74, 28);
             cancel.DialogResult = DialogResult.Cancel;
             AcceptButton = ok; CancelButton = cancel;
 
-            Controls.AddRange(new Control[] { sub, l0, txtTitle, l1, txtPath, l2, txtSilent, hint, gWhen, gReboot,
+            Controls.AddRange(new Control[] { sub, l0, txtTitle, l1, txtPath, l2, txtSilent, hint, timing, gReboot,
                                               l3, txtSuccess, l3h, ok, cancel });
 
             txtSilent.TextChanged += delegate { silentTouched = true; };
@@ -128,39 +113,12 @@ namespace Bedrock
             j.SuccessCodes = txtSuccess.Text.Trim().Length > 0 ? txtSuccess.Text.Trim() : "0";
             if (j.Image.Length == 0) { error = "Enter the installer path."; return null; }
 
-            if (rNow.Checked) j.Gate = FleetGate.Now;
-            else if (rIdle.Checked)
-            {
-                j.Gate = FleetGate.Idle;
-                int m;
-                if (!int.TryParse(txtIdle.Text.Trim(), out m) || m < 0) { error = "Enter the idle minutes as a whole number."; return null; }
-                j.IdleMinutes = m;
-            }
-            else
-            {
-                j.Gate = FleetGate.Window;
-                int st, en;
-                if (!ParseHhmm(txtWinStart.Text, out st) || !ParseHhmm(txtWinEnd.Text, out en))
-                { error = "Enter the window times as HH:MM (e.g. 02:00)."; return null; }
-                j.WindowStartMin = st; j.WindowEndMin = en;
-            }
+            if (!timing.Apply(j, out error)) return null;
 
             if (rRebootNever.Checked) j.Reboot = FleetReboot.Never;
             else if (rRebootIf.Checked) j.Reboot = FleetReboot.IfNeeded;
             else j.Reboot = FleetReboot.Always;
             return j;
-        }
-
-        private static bool ParseHhmm(string s, out int minutes)
-        {
-            minutes = 0;
-            s = (s ?? "").Trim();
-            string[] parts = s.Split(':');
-            int h, m;
-            if (parts.Length != 2 || !int.TryParse(parts[0], out h) || !int.TryParse(parts[1], out m)) return false;
-            if (h < 0 || h > 23 || m < 0 || m > 59) return false;
-            minutes = h * 60 + m;
-            return true;
         }
     }
 
@@ -276,6 +234,121 @@ namespace Bedrock
             string id = (string)list.SelectedItems[0].Tag;
             server.CancelJob(pcId, id);
             Fill();
+        }
+    }
+
+    // The shared "when may it start" control used by both the Install and Deploy dialogs. Four choices: run now
+    // (realtime), at a date/time the admin picks, once the PC has been idle N minutes, or inside a maintenance window
+    // (and only when the PC is not in use). It writes the choice onto a FleetJob and validates the fields.
+    internal sealed class FleetTimingPanel : GroupBox
+    {
+        private readonly RadioButton rNow = new RadioButton(), rAt = new RadioButton(), rIdle = new RadioButton(), rWindow = new RadioButton();
+        private readonly DateTimePicker dtDate = new DateTimePicker(), dtTime = new DateTimePicker();
+        private readonly TextBox txtIdle = new TextBox(), txtWinStart = new TextBox(), txtWinEnd = new TextBox();
+
+        public FleetTimingPanel()
+        {
+            Text = "When to run it (so a student is not interrupted)";
+            rNow.Text = "Run now (push immediately; the install is silent, so it does not interrupt anyone)";
+            rNow.SetBounds(14, 22, 520, 20); rNow.Checked = true;
+
+            rAt.Text = "At a time I pick:";
+            rAt.SetBounds(14, 46, 110, 20);
+            dtDate.Format = DateTimePickerFormat.Short; dtDate.SetBounds(128, 45, 110, 22);
+            dtTime.Format = DateTimePickerFormat.Time; dtTime.ShowUpDown = true; dtTime.SetBounds(244, 45, 80, 22);
+            DateTime soon = DateTime.Now.AddHours(1);
+            try { dtDate.Value = soon; dtTime.Value = soon; } catch (Exception) { }
+
+            rIdle.Text = "Only once the PC has had no keyboard/mouse for";
+            rIdle.SetBounds(14, 72, 310, 20);
+            txtIdle.SetBounds(326, 71, 44, 22); txtIdle.Text = "10";
+            Label lIdle = new Label(); lIdle.Text = "minutes"; lIdle.SetBounds(376, 74, 70, 18);
+
+            rWindow.Text = "In a maintenance window (and only when the PC is not in use):";
+            rWindow.SetBounds(14, 98, 400, 20);
+            txtWinStart.SetBounds(326, 120, 54, 22); txtWinStart.Text = "02:00";
+            Label lTo = new Label(); lTo.Text = "to"; lTo.SetBounds(386, 122, 20, 18);
+            txtWinEnd.SetBounds(410, 120, 54, 22); txtWinEnd.Text = "05:00";
+
+            Controls.AddRange(new Control[] { rNow, rAt, dtDate, dtTime, rIdle, txtIdle, lIdle, rWindow, txtWinStart, lTo, txtWinEnd });
+        }
+
+        // Writes the chosen timing onto the job; returns false with a message if a field is wrong.
+        public bool Apply(FleetJob j, out string error)
+        {
+            error = null;
+            if (rNow.Checked) { j.Gate = FleetGate.Now; return true; }
+            if (rAt.Checked)
+            {
+                j.Gate = FleetGate.At;
+                DateTime picked;
+                try { picked = dtDate.Value.Date + dtTime.Value.TimeOfDay; }
+                catch (Exception) { error = "Pick a valid date and time."; return false; }
+                j.WhenUtc = picked.ToUniversalTime();
+                return true;
+            }
+            if (rIdle.Checked)
+            {
+                j.Gate = FleetGate.Idle;
+                int m;
+                if (!int.TryParse(txtIdle.Text.Trim(), out m) || m < 0) { error = "Enter the idle minutes as a whole number."; return false; }
+                j.IdleMinutes = m;
+                return true;
+            }
+            j.Gate = FleetGate.Window;
+            int st, en;
+            if (!ParseHhmm(txtWinStart.Text, out st) || !ParseHhmm(txtWinEnd.Text, out en))
+            { error = "Enter the window times as HH:MM (e.g. 02:00)."; return false; }
+            j.WindowStartMin = st; j.WindowEndMin = en;
+            return true;
+        }
+
+        public static bool ParseHhmm(string s, out int minutes)
+        {
+            minutes = 0;
+            s = (s ?? "").Trim();
+            string[] parts = s.Split(':');
+            int h, m;
+            if (parts.Length != 2 || !int.TryParse(parts[0], out h) || !int.TryParse(parts[1], out m)) return false;
+            if (h < 0 || h > 23 || m < 0 || m > 59) return false;
+            minutes = h * 60 + m;
+            return true;
+        }
+    }
+
+    // A tiny dialog to set (or clear) the class/group label on the selected PC(s). Offers the classes already in use.
+    internal sealed class ClassDialog : Form
+    {
+        private readonly ComboBox combo = new ComboBox();
+        public string ClassName { get { return combo.Text.Trim(); } }
+
+        public ClassDialog(string target, string current, List<string> existing)
+        {
+            Text = "Set class for " + target;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false; MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(420, 148);
+
+            Label sub = new Label();
+            sub.Text = "Group PCs by class or room (e.g. \"Lab 2\", \"Class 7A\"). PCs with the same class show together and can be " +
+                       "deployed to at once. Leave it blank to clear the class.";
+            sub.ForeColor = Theme.Sub; sub.SetBounds(16, 12, 388, 48);
+
+            Label l = new Label(); l.Text = "Class"; l.SetBounds(16, 70, 50, 20);
+            combo.SetBounds(68, 68, 336, 24);
+            combo.DropDownStyle = ComboBoxStyle.DropDown;
+            if (existing != null) foreach (string g in existing) combo.Items.Add(g);
+            combo.Text = current ?? "";
+
+            Button ok = new FluentButton(); ok.Text = "Set class"; ((FluentButton)ok).Primary = true;
+            ok.SetBounds(212, 108, 110, 28); ok.DialogResult = DialogResult.OK;
+            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(328, 108, 76, 28);
+            cancel.DialogResult = DialogResult.Cancel;
+            AcceptButton = ok; CancelButton = cancel;
+
+            Controls.AddRange(new Control[] { sub, l, combo, ok, cancel });
+            Theme.Apply(this);
         }
     }
 }

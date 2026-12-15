@@ -25,7 +25,8 @@ namespace Bedrock
     // When the agent is allowed to START a job. The point is to not interrupt someone studying on the PC.
     internal static class FleetGate
     {
-        public const string Now = "now";         // start straight away (still silent / background)
+        public const string Now = "now";         // start straight away (realtime - still silent / background)
+        public const string At = "at";           // start at a date/time the admin picks (WhenUtc)
         public const string Idle = "idle";       // start once there has been no keyboard/mouse for IdleMinutes
         public const string Window = "window";    // start only inside the maintenance window (e.g. 02:00-05:00)
     }
@@ -61,6 +62,7 @@ namespace Bedrock
 
         // --- timing policy ---
         public string Gate = FleetGate.Now;
+        public DateTime WhenUtc = DateTime.MinValue;   // for the "at" gate: the UTC instant the admin picked
         public int IdleMinutes = 10;             // for the "idle" gate
         public int WindowStartMin = 2 * 60;       // for the "window" gate: minutes past local midnight (default 02:00)
         public int WindowEndMin = 5 * 60;         //                                                     (default 05:00)
@@ -92,6 +94,7 @@ namespace Bedrock
             StringBuilder b = new StringBuilder();
             Action<string, string> put = delegate(string k, string v) { if (b.Length > 0) b.Append(';'); b.Append(k).Append('=').Append(v); };
             put("gate", Gate);
+            if (Gate == FleetGate.At) put("when", WhenUtc.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture));
             put("idlemin", IdleMinutes.ToString(CultureInfo.InvariantCulture));
             put("winstart", WindowStartMin.ToString(CultureInfo.InvariantCulture));
             put("winend", WindowEndMin.ToString(CultureInfo.InvariantCulture));
@@ -118,6 +121,10 @@ namespace Bedrock
             FleetJob j = new FleetJob { Id = id, Kind = kind, Image = image, Args = args };
             Dictionary<string, string> a = ParseArgs(args);
             j.Gate = Def(a, "gate", FleetGate.Now);
+            string when = Def(a, "when", "");
+            long ticks;
+            if (when.Length > 0 && long.TryParse(when, NumberStyles.Integer, CultureInfo.InvariantCulture, out ticks))
+                try { j.WhenUtc = new DateTime(ticks, DateTimeKind.Utc); } catch (Exception) { }
             j.IdleMinutes = Int(a, "idlemin", 10);
             j.WindowStartMin = Int(a, "winstart", 2 * 60);
             j.WindowEndMin = Int(a, "winend", 5 * 60);
@@ -155,9 +162,16 @@ namespace Bedrock
             return d.TryGetValue(k, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? n : fallback;
         }
 
+        // A fresh copy with a new id and clean state but the same policy - used to push one job to several PCs at once.
+        public FleetJob CloneForQueue()
+        {
+            return FromArgs(Guid.NewGuid().ToString("N").Substring(0, 8), Kind, Image, ToArgs());
+        }
+
         // A short, plain "when will it run" line for the console.
         public string TimingText()
         {
+            if (Gate == FleetGate.At) return "at " + WhenUtc.ToLocalTime().ToString("MMM d HH:mm", CultureInfo.InvariantCulture);
             if (Gate == FleetGate.Idle) return "when idle " + IdleMinutes + " min";
             if (Gate == FleetGate.Window) return "window " + Hhmm(WindowStartMin) + "-" + Hhmm(WindowEndMin);
             return "now (quiet)";
@@ -192,6 +206,14 @@ namespace Bedrock
         {
             if (j.Gate == FleetGate.Now)
                 return new GateResult(true, "");
+
+            if (j.Gate == FleetGate.At)
+            {
+                // The admin picked the moment, so run at/after it - no idle or in-use hold.
+                DateTime due = j.WhenUtc.Kind == DateTimeKind.Utc ? j.WhenUtc.ToLocalTime() : j.WhenUtc;
+                if (localNow >= due) return new GateResult(true, "");
+                return new GateResult(false, "scheduled for " + due.ToString("MMM d HH:mm", CultureInfo.InvariantCulture));
+            }
 
             if (j.Gate == FleetGate.Idle)
             {

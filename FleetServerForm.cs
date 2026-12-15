@@ -18,7 +18,8 @@ namespace Bedrock
         private readonly ListView list = new ListView();
         private readonly Label lblTitle = new Label(), lblSub = new Label(), lblServer = new Label();
         private readonly Button btnView = new FluentButton(), btnInstall = new FluentButton(), btnDeploy = new FluentButton(),
-                               btnCopyWim = new FluentButton(), btnJobs = new FluentButton(), btnRemove = new FluentButton();
+                               btnCopyWim = new FluentButton(), btnJobs = new FluentButton(), btnClass = new FluentButton(),
+                               btnRemove = new FluentButton();
         private readonly TextBox log = new TextBox();
         private readonly Timer refresh = new Timer();
         private Font titleFont;
@@ -39,21 +40,24 @@ namespace Bedrock
 
 
             lblTitle.Text = "Managed PCs"; lblTitle.Font = titleFont; lblTitle.SetBounds(84, 18, 600, 30);
-            lblSub.Text = "PCs that were enrolled from the backup page. See a PC's screen (it shows a banner there), or push a deploy / copy-WIM job.";
-            lblSub.ForeColor = Theme.Sub; lblSub.SetBounds(84, 50, 700, 36);
-            lblServer.SetBounds(84, 86, 700, 20); lblServer.ForeColor = Theme.Sub;
+            lblSub.Text = "Each enrolled PC by its Windows name. Pick one or several (or a whole class) and install software, deploy an image, " +
+                          "or see a screen. Set a class to group them; deploys can target a whole class at once.";
+            lblSub.ForeColor = Theme.Sub; lblSub.SetBounds(84, 50, 710, 36);
+            lblServer.SetBounds(84, 86, 710, 20); lblServer.ForeColor = Theme.Sub;
 
             list.View = View.Details;
             list.FullRowSelect = true;
             list.HideSelection = false;
-            list.MultiSelect = false;
+            list.MultiSelect = true;          // pick several PCs, or a whole class, at once
+            list.ShowGroups = true;           // group rows by class
             list.SetBounds(20, 120, 780, 300);
             list.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
-            list.Columns.Add("PC", 170);
-            list.Columns.Add("Status", 160);
-            list.Columns.Add("Address", 130);
-            list.Columns.Add("Model", 190);
-            list.Columns.Add("Last job", 120);
+            list.Columns.Add("PC (Windows name)", 190);
+            list.Columns.Add("Class", 110);
+            list.Columns.Add("Status", 150);
+            list.Columns.Add("Address", 120);
+            list.Columns.Add("Model", 120);
+            list.Columns.Add("Last job", 110);
             list.SelectedIndexChanged += delegate { UpdateButtons(); };
 
             btnView.Text = "View screen"; ((FluentButton)btnView).Primary = true;
@@ -61,12 +65,14 @@ namespace Bedrock
             btnDeploy.Text = "Deploy image...";
             btnCopyWim.Text = "Copy WIM...";
             btnJobs.Text = "Jobs...";
+            btnClass.Text = "Set class...";
             btnRemove.Text = "Remove";
             btnView.Click += delegate { ToggleView(); };
             btnInstall.Click += delegate { PushInstall(); };
             btnDeploy.Click += delegate { PushDeploy(false); };
             btnCopyWim.Click += delegate { PushDeploy(true); };
             btnJobs.Click += delegate { ShowJobs(); };
+            btnClass.Click += delegate { SetClass(); };
             btnRemove.Click += delegate { RemoveSelected(); };
 
             log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical;
@@ -74,11 +80,11 @@ namespace Bedrock
             log.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
             log.BackColor = Theme.Cur.Card;
 
-            foreach (Button b in new Button[] { btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnRemove }) b.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            foreach (Button b in new Button[] { btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnClass, btnRemove }) b.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             LayoutButtons();
             Resize += delegate { LayoutButtons(); };
 
-            Controls.AddRange(new Control[] { lblTitle, lblSub, lblServer, list, btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnRemove, log });
+            Controls.AddRange(new Control[] { lblTitle, lblSub, lblServer, list, btnView, btnInstall, btnDeploy, btnCopyWim, btnJobs, btnClass, btnRemove, log });
 
             server.Changed += delegate { try { BeginInvoke((MethodInvoker)RefreshList); } catch (Exception) { } };
             server.Log += delegate(string line) { try { BeginInvoke((MethodInvoker)delegate { AddLog(line); }); } catch (Exception) { } };
@@ -97,12 +103,13 @@ namespace Bedrock
         private void LayoutButtons()
         {
             int y = list.Bottom + 10, h = 30, x = 20;
-            btnView.SetBounds(x, y, 112, h); x += 118;
-            btnInstall.SetBounds(x, y, 132, h); x += 138;
-            btnDeploy.SetBounds(x, y, 116, h); x += 122;
-            btnCopyWim.SetBounds(x, y, 96, h); x += 102;
-            btnJobs.SetBounds(x, y, 78, h); x += 84;
-            btnRemove.SetBounds(x, y, 84, h);
+            btnView.SetBounds(x, y, 104, h); x += 109;
+            btnInstall.SetBounds(x, y, 128, h); x += 133;
+            btnDeploy.SetBounds(x, y, 110, h); x += 115;
+            btnCopyWim.SetBounds(x, y, 90, h); x += 95;
+            btnJobs.SetBounds(x, y, 66, h); x += 71;
+            btnClass.SetBounds(x, y, 86, h); x += 91;
+            btnRemove.SetBounds(x, y, 78, h);
         }
 
         private void StartServer()
@@ -136,19 +143,23 @@ namespace Bedrock
         private void RefreshList()
         {
             List<FleetPc> roster = server.Roster();
-            string sel = SelectedId();
+            List<string> sel = SelectedIds();
             list.BeginUpdate();
             list.Items.Clear();
+            list.Groups.Clear();
+            Dictionary<string, ListViewGroup> groups = new Dictionary<string, ListViewGroup>(StringComparer.OrdinalIgnoreCase);
             foreach (FleetPc p in roster)
             {
                 ListViewItem it = new ListViewItem(p.Name.Length > 0 ? p.Name : p.Id.Substring(0, 8));
                 it.Tag = p.Id;
+                it.SubItems.Add(p.Group);
                 it.SubItems.Add(p.Status);
                 it.SubItems.Add(p.Ip);
                 it.SubItems.Add(p.Model);
                 it.SubItems.Add(p.LastJobResult);
                 it.ForeColor = p.Online ? Theme.Cur.Text : Theme.Sub;
-                if (p.Id == sel) it.Selected = true;
+                if (sel.Contains(p.Id)) it.Selected = true;
+                it.Group = GroupFor(groups, p.Group);
                 list.Items.Add(it);
             }
             list.EndUpdate();
@@ -156,28 +167,57 @@ namespace Bedrock
             PumpViews(roster);
         }
 
-        private string SelectedId()
+        private ListViewGroup GroupFor(Dictionary<string, ListViewGroup> groups, string cls)
         {
-            return list.SelectedItems.Count > 0 ? (string)list.SelectedItems[0].Tag : null;
+            string key = cls.Length > 0 ? cls : "￿Unassigned";   // unassigned sorts last
+            ListViewGroup g;
+            if (!groups.TryGetValue(key, out g))
+            {
+                g = new ListViewGroup(cls.Length > 0 ? cls : "Unassigned");
+                groups[key] = g;
+                list.Groups.Add(g);
+            }
+            return g;
+        }
+
+        private List<string> SelectedIds()
+        {
+            List<string> ids = new List<string>();
+            foreach (ListViewItem it in list.SelectedItems) ids.Add((string)it.Tag);
+            return ids;
+        }
+
+        // The selected PCs; with none selected, empty. "onlineOnly" drops offline ones (for jobs that need the agent now).
+        private List<FleetPc> SelectedPcs(bool onlineOnly)
+        {
+            List<FleetPc> l = new List<FleetPc>();
+            foreach (string id in SelectedIds())
+            {
+                FleetPc p = server.Find(id);
+                if (p != null && (!onlineOnly || p.Online)) l.Add(p);
+            }
+            return l;
         }
 
         private FleetPc Selected()
         {
-            string id = SelectedId();
-            return id == null ? null : server.Find(id);
+            List<string> ids = SelectedIds();
+            return ids.Count > 0 ? server.Find(ids[0]) : null;
         }
 
         private void UpdateButtons()
         {
-            FleetPc p = Selected();
-            bool online = p != null && p.Online;
-            btnView.Enabled = online;
-            btnInstall.Enabled = online;
-            btnDeploy.Enabled = online;
-            btnCopyWim.Enabled = online;
-            btnJobs.Enabled = p != null;
-            btnRemove.Enabled = p != null;
-            if (p != null) btnView.Text = p.ViewWanted ? "Stop viewing" : "View screen";
+            List<FleetPc> sel = SelectedPcs(false);
+            int online = SelectedPcs(true).Count;
+            btnView.Enabled = sel.Count == 1 && online == 1;          // one screen at a time
+            btnInstall.Enabled = online >= 1;
+            btnDeploy.Enabled = online >= 1;
+            btnCopyWim.Enabled = online >= 1;
+            btnJobs.Enabled = sel.Count == 1;
+            btnClass.Enabled = sel.Count >= 1;
+            btnRemove.Enabled = sel.Count >= 1;
+            FleetPc one = sel.Count == 1 ? sel[0] : null;
+            btnView.Text = one != null && one.ViewWanted ? "Stop viewing" : "View screen";
         }
 
         // ---- screen view ----
@@ -236,23 +276,33 @@ namespace Bedrock
 
         // ---- deploy / copy WIM ----
 
+        // A plain-English name for the current target: one PC's name, "N PCs", or "class <X> (N PCs)".
+        private string TargetText(List<FleetPc> pcs)
+        {
+            if (pcs.Count == 1) return pcs[0].Name.Length > 0 ? pcs[0].Name : pcs[0].Id.Substring(0, 8);
+            string cls = pcs[0].Group;
+            bool sameClass = cls.Length > 0;
+            foreach (FleetPc p in pcs) if (!string.Equals(p.Group, cls, StringComparison.OrdinalIgnoreCase)) sameClass = false;
+            return (sameClass ? "class " + cls + " (" : "") + pcs.Count + " PCs" + (sameClass ? ")" : "");
+        }
+
         private void PushInstall()
         {
-            FleetPc p = Selected();
-            if (p == null) return;
-            using (InstallSoftwareDialog d = new InstallSoftwareDialog(p.Name))
+            List<FleetPc> targets = SelectedPcs(true);
+            if (targets.Count == 0) return;
+            using (InstallSoftwareDialog d = new InstallSoftwareDialog(TargetText(targets)))
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 string err;
-                FleetJob j = d.BuildJob(out err);
-                if (j == null)
+                FleetJob tpl = d.BuildJob(out err);
+                if (tpl == null)
                 {
                     MessageBox.Show(this, err, "Install software", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
-                server.QueueJob(p.Id, j);
-                AddLog("Queued " + FleetServer.JobLabel(j) + " on " + p.Name + " (" + j.TimingText() +
-                       "). The agent runs it quietly and reports back; see Jobs for its state.");
+                foreach (FleetPc p in targets) server.QueueJob(p.Id, tpl.CloneForQueue());
+                AddLog("Queued " + FleetServer.JobLabel(tpl) + " on " + TargetText(targets) + " (" + tpl.TimingText() +
+                       "). The agent runs it quietly and reports back; see Jobs for each PC's state.");
             }
         }
 
@@ -266,27 +316,48 @@ namespace Bedrock
 
         private void PushDeploy(bool wim)
         {
-            FleetPc p = Selected();
-            if (p == null) return;
-            using (DeployDialog d = new DeployDialog(p.Name, wim))
+            List<FleetPc> targets = SelectedPcs(true);
+            if (targets.Count == 0) return;
+            using (DeployDialog d = new DeployDialog(TargetText(targets), wim))
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                string args = "disk=" + d.Disk + ";wim=" + (d.IsWim ? "1" : "0") + ";legacy=" + (d.Legacy ? "1" : "0") +
-                              (d.Index.Length > 0 ? ";index=" + d.Index : "");
-                server.QueueDeploy(p.Id, d.Image, args);
-                AddLog("Queued " + (d.IsWim ? "copy-WIM" : "deploy") + " of " + d.Image + " to disk " + d.Disk + " on " + p.Name +
-                       ". The agent will run it and report back.");
+                string err;
+                FleetJob tpl = d.BuildJob(out err);
+                if (tpl == null)
+                {
+                    MessageBox.Show(this, err, wim ? "Copy WIM" : "Deploy image", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                foreach (FleetPc p in targets) server.QueueJob(p.Id, tpl.CloneForQueue());
+                AddLog("Queued " + (d.IsWim ? "copy-WIM" : "deploy") + " of " + tpl.Image + " to disk " + tpl.Disk + " on " +
+                       TargetText(targets) + " (" + tpl.TimingText() + "). The agent will run it and report back.");
+            }
+        }
+
+        // Tag the selected PCs with a class/group label (or clear it) so they group together and can be targeted at once.
+        private void SetClass()
+        {
+            List<FleetPc> sel = SelectedPcs(false);
+            if (sel.Count == 0) return;
+            string current = sel.Count == 1 ? sel[0].Group : "";
+            using (ClassDialog d = new ClassDialog(TargetText(sel), current, server.Groups()))
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                foreach (FleetPc p in sel) server.SetGroup(p.Id, d.ClassName);
+                AddLog(d.ClassName.Length > 0 ? "Set class \"" + d.ClassName + "\" on " + sel.Count + " PC(s)."
+                                              : "Cleared the class on " + sel.Count + " PC(s).");
+                RefreshList();
             }
         }
 
         private void RemoveSelected()
         {
-            FleetPc p = Selected();
-            if (p == null) return;
-            if (MessageBox.Show(this, "Remove " + p.Name + " from the console's list?\r\n\r\n" +
-                "This only forgets it here. To take the agent off that PC, use \"Completely remove\" on the PC itself " +
+            List<FleetPc> sel = SelectedPcs(false);
+            if (sel.Count == 0) return;
+            if (MessageBox.Show(this, "Remove " + sel.Count + " PC(s) from the console's list?\r\n\r\n" +
+                "This only forgets them here. To take the agent off a PC, use \"Completely remove\" on the PC itself " +
                 "(or the tray menu there).", "Fleet console", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            server.Remove(p.Id);
+            foreach (FleetPc p in sel) server.Remove(p.Id);
             RefreshList();
         }
 
@@ -349,6 +420,7 @@ namespace Bedrock
     {
         private readonly TextBox txtImage = new TextBox(), txtDisk = new TextBox(), txtIndex = new TextBox();
         private readonly CheckBox chkWim = new FluentCheck(), chkLegacy = new FluentCheck();
+        private readonly FleetTimingPanel timing = new FleetTimingPanel();
 
         public string Image { get { return txtImage.Text.Trim(); } }
         public string Disk { get { return txtDisk.Text.Trim(); } }
@@ -362,7 +434,7 @@ namespace Bedrock
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(560, 270);
+            ClientSize = new Size(560, 440);
 
             Label sub = new Label();
             sub.Text = "The path must be one the PC itself can reach: a network share (\\\\server\\share\\image." +
@@ -383,15 +455,33 @@ namespace Bedrock
             txtIndex.SetBounds(112, 162, 60, 24); txtIndex.Text = "1";
             chkLegacy.Text = "Make it boot in Legacy/BIOS (MBR) mode, not UEFI"; chkLegacy.SetBounds(112, 194, 430, 22);
 
+            timing.SetBounds(18, 226, 524, 150);
+
             Button ok = new FluentButton(); ok.Text = wim ? "Copy WIM" : "Deploy"; ((FluentButton)ok).Primary = true;
-            ok.SetBounds(350, 230, 100, 30); ok.DialogResult = DialogResult.OK;
-            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(458, 230, 84, 30);
+            ok.SetBounds(350, 392, 100, 30); ok.DialogResult = DialogResult.OK;
+            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(458, 392, 84, 30);
             cancel.DialogResult = DialogResult.Cancel;
             AcceptButton = ok; CancelButton = cancel;
 
-            Controls.AddRange(new Control[] { sub, l1, txtImage, l2, txtDisk, l2h, chkWim, l3, txtIndex, chkLegacy, ok, cancel });
+            Controls.AddRange(new Control[] { sub, l1, txtImage, l2, txtDisk, l2h, chkWim, l3, txtIndex, chkLegacy, timing, ok, cancel });
             chkWim.CheckedChanged += delegate { txtIndex.Enabled = chkWim.Checked; };
             Theme.Apply(this);
+        }
+
+        // Builds the deploy/copy-WIM job, including its timing. Returns null with a message if a field is wrong.
+        public FleetJob BuildJob(out string error)
+        {
+            error = null;
+            if (Image.Length == 0) { error = "Enter the image path."; return null; }
+            int d;
+            if (!int.TryParse(Disk, out d) || d < 0) { error = "Enter the target disk number (e.g. 0)."; return null; }
+            FleetJob j = new FleetJob
+            {
+                Kind = FleetJobKind.Deploy, Image = Image, Disk = Disk, Wim = IsWim, Legacy = Legacy,
+                Index = Index.Length > 0 ? Index : "1"
+            };
+            if (!timing.Apply(j, out error)) return null;
+            return j;
         }
     }
 }
