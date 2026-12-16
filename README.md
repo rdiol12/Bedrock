@@ -627,6 +627,7 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 | `FleetPeBoot.cs` | Remote boot into the rescue PE (stage PE, pin identity, one-time BCD boot entry, reboot) and Wake-on-LAN; pure helpers (magic packet, BCD lines, PE identity file) are self-tested. |
 | `FleetServer.cs`, `FleetServerForm.cs` | The master console: HTTP roster/job server and its window (view screen, install software, deploy, copy-WIM, jobs, remove). |
 | `FleetConsoleDeploy.cs` | Console UI for non-disruptive deployment: the "Install software" dialog and the per-PC Jobs window. |
+| `FleetConsoleLook.cs` | The console's look: PC tiles grouped by class (status dot, last check-in), totals chips, the shared dialog frame (header, cards, footer) and the Jobs list. Status text only; no screen thumbnails. |
 | `FleetAgent.cs`, `FleetBanner.cs` | The visible, lightweight agent (tray, register, poll, on-demand VNC, silent gated installs, deferred reboot, install/uninstall) and the "being viewed" banner. |
 | `FleetCli.cs`, `MainFormFleet.cs` | `/fleet-agent`, `/fleet-server`, `/fleet-remove`, `/deploy`; the Backup-page enrol tick and headless deploy. |
 | `FleetDeploySelfTest.cs` | `/fleet-deploy-selftest`: checks the quiet-moment gate, deferred reboot, job round trip, silent switches and launch commands (CI). |

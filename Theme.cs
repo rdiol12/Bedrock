@@ -483,6 +483,7 @@ namespace Bedrock
     internal sealed class FluentButton : Button, IThemed
     {
         public bool Primary;
+        public string Icon;   // optional Fluent icon drawn before the text (command-bar style)
         private bool hover, down;
 
         public void ThemeChanged() { Invalidate(); }
@@ -515,6 +516,25 @@ namespace Bedrock
             TextFormatFlags fl = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak;
             if (!ShowKeyboardCues) fl |= TextFormatFlags.HidePrefix;
             Rectangle tr = Rectangle.Inflate(ClientRectangle, -Theme.S(4), -1);
+            if (!string.IsNullOrEmpty(Icon))
+            {
+                // Icon + text centred together as one group.
+                float ic = Theme.S(16);
+                int gap = Theme.S(6);
+                Size ts = TextRenderer.MeasureText(g, Text, Font, tr.Size, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                float total = ic + (Text.Length > 0 ? gap + ts.Width : 0);
+                float ix = Math.Max(tr.X, (Width - total) / 2f);
+                Color ink = !Enabled ? t.Disabled : Primary ? t.OnAccent : t.Accent;
+                Icons.Draw(g, Icon, new RectangleF(ix, (Height - ic) / 2f, ic, ic), ink, ink);
+                if (Text.Length > 0)
+                {
+                    Rectangle r2 = new Rectangle((int)(ix + ic + gap), tr.Y, Math.Max(1, tr.Right - (int)(ix + ic + gap)), tr.Height);
+                    TextRenderer.DrawText(g, Text, Font, r2, text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                                          TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis |
+                                          (ShowKeyboardCues ? 0 : TextFormatFlags.HidePrefix));
+                }
+                return;
+            }
             TextRenderer.DrawText(g, Text, Font, tr, text, fl);
         }
     }

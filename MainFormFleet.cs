@@ -198,7 +198,7 @@ namespace Bedrock
 
     // Asks for the console's address and enrolment token when a PC opts in. Small, plain and honest about what enrolling
     // means. The console (FleetServerForm) shows the address and token to read off.
-    internal sealed class FleetEnrollDialog : Form
+    internal sealed class FleetEnrollDialog : FleetDialog
     {
         private readonly TextBox txtServer = new TextBox(), txtToken = new TextBox();
         private readonly CheckBox chkIcon = new FluentCheck(), chkTray = new FluentCheck();
@@ -208,47 +208,47 @@ namespace Bedrock
         public bool DropIcon { get { return chkIcon.Checked; } }
         public bool ShowTray { get { return chkTray.Checked; } }
 
-        public FleetEnrollDialog()
+        public FleetEnrollDialog() : base(600)
         {
             Text = "Add this PC to the managed fleet";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false; MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(560, 336);
+            HeadIcon = "desktop";
+            Heading = "Add this PC to the managed fleet";
+            Subtext = "This PC will check in to your console so you can push installs and deploy / copy-WIM jobs to it, and see " +
+                      "its screen when you ask (it shows a banner here while you do). The agent is visible: it runs as a normal " +
+                      "Bedrock.exe process in Task Manager. You can remove it completely at any time.";
+            BeginStack();
 
-            Label sub = new Label();
-            sub.Text = "This PC will check in to your console so you can see its screen (it shows a banner here when you do) " +
-                       "and push deploy / copy-WIM jobs to it. The agent is visible: it runs as a normal Bedrock.exe " +
-                       "process in Task Manager and shows the banner while its screen is viewed. You can remove it completely at any time.";
-            sub.ForeColor = Theme.Sub; sub.SetBounds(18, 14, 524, 60);
-
-            Label l1 = new Label(); l1.Text = "Console address"; l1.SetBounds(18, 92, 120, 20);
-            txtServer.SetBounds(146, 90, 396, 24); txtServer.Text = "192.168.1.10:" + Fleet.DefaultPort;
-            Label l1h = new Label(); l1h.Text = "The IP and port the console window shows at the top."; l1h.ForeColor = Theme.Sub;
-            l1h.SetBounds(146, 116, 396, 18);
-
-            Label l2 = new Label(); l2.Text = "Enrolment token"; l2.SetBounds(18, 148, 120, 20);
-            txtToken.SetBounds(146, 146, 396, 24);
+            FleetSection con = new FleetSection("Your console");
+            int lx = Theme.S(16), fx = Theme.S(150), fw = ClientSize.Width - Pad * 2 - fx - Theme.S(16), y = con.Top0;
+            Label l1 = new Label(); l1.Text = "Console address"; l1.SetBounds(lx, y + Theme.S(3), fx - lx, Theme.S(20));
+            txtServer.SetBounds(fx, y, fw, Theme.S(24)); txtServer.Text = "192.168.1.10:" + Fleet.DefaultPort;
+            Label l1h = new Label(); l1h.Text = "The address the console window shows at the top."; l1h.ForeColor = Theme.Sub;
+            l1h.SetBounds(fx, y + Theme.S(28), fw, Theme.S(18));
+            y += Theme.S(56);
+            Label l2 = new Label(); l2.Text = "Enrolment token"; l2.SetBounds(lx, y + Theme.S(3), fx - lx, Theme.S(20));
+            txtToken.SetBounds(fx, y, fw, Theme.S(24));
             Label l2h = new Label(); l2h.Text = "The token the console shows next to its address."; l2h.ForeColor = Theme.Sub;
-            l2h.SetBounds(146, 172, 396, 18);
+            l2h.SetBounds(fx, y + Theme.S(28), fw, Theme.S(18));
+            y += Theme.S(56);
+            con.Controls.AddRange(new Control[] { l1, txtServer, l1h, l2, txtToken, l2h });
+            StackPx(con, y + Theme.S(4));
 
+            FleetSection pc = new FleetSection("On this PC");
+            int cw = ClientSize.Width - Pad * 2 - Theme.S(32);
             chkIcon.Text = "Put a Bedrock shortcut on the desktop after each deploy"; chkIcon.Checked = true;
-            chkIcon.SetBounds(146, 204, 396, 22);
-            chkTray.Text = "Show a tray icon (otherwise it runs quietly in the background - still in Task Manager)";
-            chkTray.Checked = true; chkTray.SetBounds(146, 230, 396, 22);
+            chkIcon.SetBounds(lx, pc.Top0, cw, Theme.S(22));
+            chkTray.Text = "Show a tray icon (otherwise it runs quietly in the background, still listed in Task Manager)";
+            chkTray.Checked = true; chkTray.SetBounds(lx, pc.Top0 + Theme.S(28), cw, Theme.S(22));
+            pc.Controls.AddRange(new Control[] { chkIcon, chkTray });
+            StackPx(pc, pc.Top0 + Theme.S(64));
 
-            Button ok = new FluentButton(); ok.Text = "Add this PC"; ((FluentButton)ok).Primary = true;
-            ok.SetBounds(338, 294, 116, 30); ok.DialogResult = DialogResult.OK;
-            Button cancel = new FluentButton(); cancel.Text = "Cancel"; cancel.SetBounds(462, 294, 80, 30);
-            cancel.DialogResult = DialogResult.Cancel;
-            AcceptButton = ok; CancelButton = cancel;
+            FluentButton ok = FooterButton("Add this PC", true, DialogResult.OK, 120);
+            FooterButton("Cancel", false, DialogResult.Cancel, 90);
             ok.Click += delegate
             {
                 if (ServerUrl.Length == 0) { MessageBox.Show(this, "Enter the console's address."); DialogResult = DialogResult.None; }
             };
-
-            Controls.AddRange(new Control[] { sub, l1, txtServer, l1h, l2, txtToken, l2h, chkIcon, chkTray, ok, cancel });
-            Theme.Apply(this);
+            EndStack();
         }
     }
 }
