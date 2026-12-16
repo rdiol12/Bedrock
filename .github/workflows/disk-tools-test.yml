@@ -42,6 +42,18 @@ jobs:
           Get-Content D:\fleet-deploy.log
           if ($p.ExitCode -ne 0) { throw "Non-disruptive deployment self-test failed." }
 
+      # Fleet console upgrade: operator permissions by site/class, install links (expiry, PC limit, the download carrying
+      # the console address + code), sites on the roster - then a REAL console and agent on this runner over HTTP: join by
+      # install link, held polls (jobs and previews reach the PC in about a second), preview frames only while the agent's
+      # "being viewed" banner is up, frames without the banner dropped, banner down when the preview stops.
+      - name: Fleet console (install links, permissions, sites, live preview with banner)
+        if: always()
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\Bedrock.exe -ArgumentList '/fleet-console-selftest', 'D:\fleet-console.log', 'live' -Wait -PassThru
+          Get-Content D:\fleet-console.log
+          if ($p.ExitCode -ne 0) { throw "Fleet console self-test failed." }
+
       - name: Partition manager (create, resize, letter, format, delete, logical drives, erase, safety checks)
         if: always()
         shell: pwsh

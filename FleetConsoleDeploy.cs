@@ -129,6 +129,9 @@ namespace Bedrock
         private readonly FluentButton btnCancel, btnClose;
         private readonly Timer refresh = new Timer();
 
+        // Operators who may not deploy can look at the jobs but not cancel them.
+        public bool ReadOnly;
+
         public FleetJobsForm(FleetServer server, string pcId, string pcName) : base(720)
         {
             this.server = server; this.pcId = pcId;
@@ -183,7 +186,7 @@ namespace Bedrock
             if (id != null)
                 foreach (FleetJob j in server.JobsOf(pcId))
                     if (j.Id == id && j.State == FleetJobState.Queued) canCancel = true;
-            btnCancel.Enabled = canCancel;
+            btnCancel.Enabled = canCancel && !ReadOnly;
         }
 
         private void CancelSelected()
@@ -283,27 +286,45 @@ namespace Bedrock
     // A tiny dialog to set (or clear) the class/group label on the selected PC(s). Offers the classes already in use.
     internal sealed class ClassDialog : FleetDialog
     {
-        private readonly ComboBox combo = new FluentCombo();
+        // Shown in a box when the selected PCs differ, meaning "leave each PC's value as it is".
+        public const string Keep = "(keep as is)";
+        private readonly ComboBox combo = new FluentCombo(), site = new FluentCombo();
         public string ClassName { get { return combo.Text.Trim(); } }
+        public string SiteName { get { return site.Text.Trim(); } }
+        public bool KeepClass { get { return ClassName == Keep; } }
+        public bool KeepSite { get { return SiteName == Keep; } }
 
-        public ClassDialog(string target, string current, List<string> existing) : base(500)
+        public ClassDialog(string target, string current, List<string> existing) : this(target, current, existing, "", new List<string>()) { }
+
+        public ClassDialog(string target, string current, List<string> existing, string currentSite, List<string> sites) : base(540)
         {
-            Text = "Set class for " + target;
+            Text = "Set class and site for " + target;
             HeadIcon = "tag";
-            Heading = "Set class for " + target;
-            Subtext = "Group PCs by class or room (for example \"Lab 2\" or \"Class 7A\"). PCs in the same class show together " +
-                      "and can be targeted at once. Leave it blank to clear the class.";
+            Heading = "Set class and site for " + target;
+            Subtext = "Group PCs by class or room (for example \"Lab 2\") and, if you have more than one building, by site " +
+                      "(for example \"North campus\"). PCs show together under their site and class and can be targeted at once. " +
+                      "Leave a box blank to clear it.";
             BeginStack();
 
-            FleetSection sec = new FleetSection("Class");
-            combo.SetBounds(Theme.S(16), sec.Top0, ClientSize.Width - Pad * 2 - Theme.S(32), Theme.S(24));
+            int lx = Theme.S(16), fx = Theme.S(90), fw = ClientSize.Width - Pad * 2 - fx - Theme.S(16);
+            FleetSection sec = new FleetSection("Where it belongs");
+            int y = sec.Top0;
+            Label l1 = new Label(); l1.Text = "Class"; l1.SetBounds(lx, y + Theme.S(3), fx - lx, Theme.S(20));
+            combo.SetBounds(fx, y, fw, Theme.S(24));
             combo.DropDownStyle = ComboBoxStyle.DropDown;
             if (existing != null) foreach (string g in existing) combo.Items.Add(g);
             combo.Text = current ?? "";
-            sec.Controls.Add(combo);
-            StackPx(sec, sec.Top0 + Theme.S(40));
+            y += Theme.S(34);
+            Label l2 = new Label(); l2.Text = "Site"; l2.SetBounds(lx, y + Theme.S(3), fx - lx, Theme.S(20));
+            site.SetBounds(fx, y, fw, Theme.S(24));
+            site.DropDownStyle = ComboBoxStyle.DropDown;
+            if (sites != null) foreach (string g in sites) site.Items.Add(g);
+            site.Text = currentSite ?? "";
+            y += Theme.S(34);
+            sec.Controls.AddRange(new Control[] { l1, combo, l2, site });
+            StackPx(sec, y + Theme.S(4));
 
-            FooterButton("Set class", true, DialogResult.OK, 110);
+            FooterButton("Save", true, DialogResult.OK, 110);
             FooterButton("Cancel", false, DialogResult.Cancel, 90);
             EndStack();
         }

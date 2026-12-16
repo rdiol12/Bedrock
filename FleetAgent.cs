@@ -36,7 +36,8 @@ namespace Bedrock
             string dir = Fleet.InstalledDir;
             Directory.CreateDirectory(dir);
             string exe = Path.Combine(dir, "Bedrock.exe");
-            try { File.Copy(Application.ExecutablePath, exe, true); }
+            // Copy without an install-link trailer, so opening the installed copy never re-runs the join.
+            try { FleetJoin.CopyClean(Application.ExecutablePath, exe); }
             catch (Exception) { exe = Application.ExecutablePath; }   // fall back to running in place
 
             s.Enabled = true;
@@ -170,12 +171,8 @@ namespace Bedrock
         {
             AgentLoop loop = new AgentLoop(s, null);
             loop.Register();
-            while (true)
-            {
-                if (!StillEnrolled()) { loop.Shutdown(); return; }
-                loop.Tick();
-                Thread.Sleep(PollSeconds * 1000);
-            }
+            loop.RunForever(StillEnrolled);
+            loop.Shutdown();
         }
 
         public static string ConfigFolder()
@@ -215,7 +212,7 @@ namespace Bedrock
 
         public static FleetSettings LoadConfig() { return FleetSettings.Load(ConfigFolder()); }
 
-        private static bool StillEnrolled()
+        internal static bool StillEnrolled()
         {
             FleetSettings s = LoadConfig();
             return s != null && s.Enabled && !string.IsNullOrEmpty(s.ServerUrl);
@@ -330,14 +327,41 @@ namespace Bedrock
     // One register-and-poll conversation with the console. Shared by the tray agent and the headless (PE) agent.
     internal sealed class AgentLoop
     {
+        // 2 = understands held polls, live previews and install links. Older consoles ignore it.
+        public const int Version = 2;
+
         private readonly FleetSettings s;
         private readonly Action<string> log;
         private bool viewing;
+        private readonly BannerHost banner = new BannerHost();
+        private readonly PreviewPump preview;
 
         public AgentLoop(FleetSettings settings, Action<string> logger)
         {
             s = settings;
             log = logger ?? delegate { };
+            preview = new PreviewPump(s, banner, log);
+        }
+
+        internal BannerHost Banner { get { return banner; } }
+        internal PreviewPump Preview { get { return preview; } }
+
+        // Checks in for as long as keepGoing says so. Against a console that holds polls (LP=1 in its reply) the agent asks
+        // again right away - the console answers the moment there is something to do, or after ~25 s - so a screen request
+        // or a job reaches the PC within a second while the agent still sits idle on one open connection. Against an older
+        // console, or when the console is unreachable, it falls back to the relaxed 30 s check-in.
+        public void RunForever(Func<bool> keepGoing)
+        {
+            while (keepGoing == null || keepGoing())
+            {
+                bool held;
+                DateTime t0 = DateTime.UtcNow;
+                try { held = Tick(true); } catch (Exception) { held = false; }
+                // A held poll that came straight back had news; ask again soon - but never spin: if replies keep
+                // coming back at once, slow to one every 1.5 s.
+                bool quick = (DateTime.UtcNow - t0).TotalMilliseconds < 1000;
+                Thread.Sleep(!held ? FleetAgent.PollSeconds * 1000 : quick ? 1500 : 300);
+            }
         }
 
         public event Action BannerShow;   // raised when a UI thread should show the banner
@@ -353,9 +377,12 @@ namespace Bedrock
             b.Append("&mac=").Append(Fleet.Enc(Fleet.PrimaryMac()));
             b.Append("&pe=").Append(Fleet.IsWinPe() ? "1" : "0");
             b.Append("&vncpw=").Append(Fleet.Enc(s.VncPassword));
+            b.Append("&ver=").Append(Version);
             if (withState)
             {
                 b.Append("&vnc=").Append(viewing ? "1" : "0");
+                b.Append("&prev=").Append(preview.Active ? "1" : "0");
+                if (preview.Note.Length > 0) b.Append("&prevnote=").Append(Fleet.Enc(preview.Note));
                 FleetJob a = active;
                 if (a != null)
                 {
@@ -380,42 +407,54 @@ namespace Bedrock
         private volatile string liveState;     // reported to the console every poll while a job is held
         private volatile string liveNote;
 
-        public void Tick()
-        {
-            string reply;
-            try { reply = Post("api/poll", Body(true)); }
-            catch (Exception) { return; }   // console unreachable; try again next tick
-            if (reply == null) return;
+        // One check-in. hold = ask the console to hold the poll until it has news (only when we have nothing to report
+        // ourselves). Returns true when the console supports held polls, so the caller may ask again straight away.
+        public bool Tick() { return Tick(false); }
 
-            bool wantView = false;
+        public bool Tick(bool hold)
+        {
+            string body = Body(true);
+            bool asked = hold && body.IndexOf("&jobdone=", StringComparison.Ordinal) < 0;
+            if (asked) body += "&wait=1";
+            string reply;
+            try { reply = Post("api/poll", body, asked); }
+            catch (Exception) { return false; }   // console unreachable; try again next tick
+            if (reply == null) return false;
+
+            bool wantView = false, wantPreview = false, lp = false;
             foreach (string line in reply.Split('\n'))
             {
                 string l = line.Trim();
                 if (l.StartsWith("VIEW=")) wantView = l.Substring(5) == "1";
+                else if (l.StartsWith("PREVIEW=")) wantPreview = l.Substring(8) == "1";
+                else if (l == "LP=1") lp = true;
                 else if (l.StartsWith("JOB=")) StartJob(l.Substring(4));
             }
             ApplyView(wantView);
+            if (wantPreview && !preview.Running) { preview.Note = ""; preview.Want(true); }
+            else if (!wantPreview && preview.Running) preview.Want(false);
+            return lp && asked;
         }
 
         private void ApplyView(bool want)
         {
             if (want && !viewing)
             {
+                // Banner first, then the screen. The banner lives on its own UI thread (BannerHost), so it shows for the
+                // tray agent, the no-tray agent and the rescue PE alike.
+                banner.Acquire();
                 FleetAgent.StartVnc(s.VncPassword, log);
                 viewing = true;
-                Action h = BannerShow; if (h != null) h(); else ShowBannerHere();
+                Action h = BannerShow; if (h != null) h();
             }
             else if (!want && viewing)
             {
                 FleetAgent.StopVnc(log);
                 viewing = false;
-                Action h = BannerHide; if (h != null) h(); else HideBannerHere();
+                banner.Release();
+                Action h = BannerHide; if (h != null) h();
             }
         }
-
-        // Banner handling when there is no owning UI thread (headless has no banner; tray wires the events instead).
-        private void ShowBannerHere() { }
-        private void HideBannerHere() { }
 
         private void StartJob(string spec)
         {
@@ -641,18 +680,25 @@ namespace Bedrock
 
         public void Shutdown()
         {
-            if (viewing) { FleetAgent.StopVnc(log); viewing = false; }
+            preview.Want(false);
+            if (viewing) { FleetAgent.StopVnc(log); viewing = false; banner.Release(); }
         }
 
-        private string Post(string path, string body)
+        private string Post(string path, string body) { return Post(path, body, false); }
+
+        private string Post(string path, string body, bool held)
         {
             string url = s.ServerUrl.TrimEnd('/') + "/" + path;
-            using (WebClient w = new WebClient())
-            {
-                w.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
-                ServicePointManager.Expect100Continue = false;
-                return w.UploadString(url, "POST", body);
-            }
+            ServicePointManager.Expect100Continue = false;
+            HttpWebRequest r = (HttpWebRequest)WebRequest.Create(url);
+            r.Method = "POST";
+            r.ContentType = "application/x-www-form-urlencoded";
+            r.Timeout = r.ReadWriteTimeout = held ? 60000 : 20000;   // a held poll can take ~25 s by design
+            byte[] b = Encoding.UTF8.GetBytes(body);
+            r.ContentLength = b.Length;
+            using (Stream o = r.GetRequestStream()) o.Write(b, 0, b.Length);
+            using (HttpWebResponse resp = (HttpWebResponse)r.GetResponse())
+            using (StreamReader rd = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) return rd.ReadToEnd();
         }
     }
 
@@ -661,9 +707,9 @@ namespace Bedrock
     {
         private readonly FleetSettings s;
         private readonly NotifyIcon tray = new NotifyIcon();
-        private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
         private readonly AgentLoop loop;
-        private FleetBanner banner;
+        private Thread worker;
+        private volatile bool quitting;
         private string last = "Starting...";
         private readonly bool showTray;
 
@@ -697,23 +743,16 @@ namespace Bedrock
                 tray.DoubleClick += delegate { OpenApp(); };
             }
 
-            loop.Register();
-            timer.Interval = FleetAgent.PollSeconds * 1000;   // relaxed check-in; the agent is idle between ticks
-            timer.Tick += delegate { Beat(); };
-            timer.Start();
-            Beat();
-        }
-
-        private void Beat()
-        {
-            if (!StillEnrolled()) { Quit(); return; }
-            ThreadPool.QueueUserWorkItem(delegate { try { loop.Tick(); } catch (Exception) { } });
-        }
-
-        private static bool StillEnrolled()
-        {
-            FleetSettings s = FleetAgent.LoadConfig();
-            return s != null && s.Enabled && !string.IsNullOrEmpty(s.ServerUrl);
+            // Check in on a background thread (held polls against a new console, 30 s otherwise). It stops by itself when
+            // the enrolment is removed.
+            worker = new Thread(delegate()
+            {
+                loop.Register();
+                loop.RunForever(delegate { return !quitting && FleetAgent.StillEnrolled(); });
+                if (!quitting) try { BeginInvoke((MethodInvoker)Quit); } catch (Exception) { }
+            });
+            worker.IsBackground = true;
+            worker.Start();
         }
 
         private void UpdateTip()
@@ -724,18 +763,14 @@ namespace Bedrock
             catch (Exception) { }
         }
 
+        // The banner itself is owned by the loop's BannerHost; the tray only adds a balloon when a full view opens.
         private void ShowBanner()
         {
-            if (banner == null || banner.IsDisposed) banner = new FleetBanner();
-            banner.Begin();
             if (showTray && tray.Visible)
                 tray.ShowBalloonTip(4000, "Bedrock", "This PC's screen is being viewed remotely.", ToolTipIcon.Warning);
         }
 
-        private void HideBanner()
-        {
-            if (banner != null && !banner.IsDisposed) banner.Hide();
-        }
+        private void HideBanner() { }
 
         private void OpenApp()
         {
@@ -754,7 +789,7 @@ namespace Bedrock
 
         private void Quit()
         {
-            timer.Stop();
+            quitting = true;
             loop.Shutdown();
             HideBanner();
             tray.Visible = false;

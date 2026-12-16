@@ -26,6 +26,17 @@ namespace Bedrock
         private readonly Timer refresh = new Timer();
         private Font titleFont;
 
+        // Install links, operators, site picker + search, and the right-hand PC panel with the live preview.
+        private readonly FluentButton btnAddPcs = new FluentButton(), btnOperators = new FluentButton();
+        private readonly ComboBox cmbSite = new FluentCombo();
+        private readonly TextBox txtSearch = new TextBox();
+        private readonly FleetInspector inspector = new FleetInspector();
+        private FleetAccess access;
+        private FleetOperator op;                       // who is using this console (Windows account)
+        private string previewId;                       // the PC whose live preview is open (at most one)
+        private const string AllSites = "All sites";
+        public static string PreviewUser { get; set; }  // screenshots: act as this operator
+
         private readonly Dictionary<string, ViewSession> views = new Dictionary<string, ViewSession>(StringComparer.OrdinalIgnoreCase);
 
         private sealed class ViewSession { public Process Viewer; public Timer Wait; public string Ip, Pw; }
@@ -34,20 +45,34 @@ namespace Bedrock
         {
             Text = "Managed PCs - Bedrock fleet console";
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(Theme.S(1040), Theme.S(680));
-            MinimumSize = new Size(Theme.S(760), Theme.S(520));
+            ClientSize = new Size(Theme.S(1240), Theme.S(760));
+            MinimumSize = new Size(Theme.S(900), Theme.S(560));
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
 
             titleFont = Theme.Semibold(Font, Font.SizeInPoints + 7f);
 
             lblTitle.Text = "Managed PCs"; lblTitle.Font = titleFont; lblTitle.AutoSize = false;
-            lblSub.Text = "Every enrolled PC by its Windows name, grouped by class. Select one, several or a whole class, then install " +
-                          "software or deploy an image. Viewing a screen shows a banner on that PC.";
+            lblSub.Text = "Every enrolled PC by its Windows name, grouped by site and class. Click a PC to preview its screen (it shows " +
+                          "a banner while you look); select several or a whole class to install software or deploy an image.";
             lblSub.ForeColor = Theme.Sub;
             lblServer.ForeColor = Theme.Sub;
 
             tiles.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
-            tiles.SelectionChanged += delegate { UpdateButtons(); };
+            tiles.SelectionChanged += delegate { UpdateButtons(); UpdatePreviewTarget(); ShowInspector(); };
+            tiles.Filter = Shows;
+            tiles.ThumbOf = delegate(string id) { return id == previewId && inspector.Pc != null && inspector.Pc.Id == id ? inspector.Frame : null; };
+
+            btnAddPcs.Text = "Add PCs"; btnAddPcs.Icon = "add";
+            btnOperators.Text = "Who can use this"; btnOperators.Icon = "people";
+            btnAddPcs.Click += delegate { AddPcs(); };
+            btnOperators.Click += delegate { EditOperators(); };
+            cmbSite.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbSite.SelectedIndexChanged += delegate { RefreshList(); };
+            txtSearch.TextChanged += delegate { RefreshList(); };
+            SetCue(txtSearch, "Search by PC name, IP or model");
+            inspector.BtnPreview.Click += delegate { TogglePreview(); };
+            inspector.BtnFull.Click += delegate { ToggleView(); };
+            inspector.BtnJobs.Click += delegate { ShowJobs(); };
             tiles.ItemActivated += delegate { if (SelectedIds().Count == 1) ShowJobs(); };
 
             btnView.Text = "View screen"; btnView.Icon = "eye"; btnView.Primary = true;
@@ -56,7 +81,7 @@ namespace Bedrock
             btnCopyWim.Text = "Copy WIM"; btnCopyWim.Icon = "copy";
             btnPe.Text = "Boot to PE"; btnPe.Icon = "usb";
             btnWake.Text = "Wake"; btnWake.Icon = "power";
-            btnClass.Text = "Set class"; btnClass.Icon = "tag";
+            btnClass.Text = "Class / site"; btnClass.Icon = "tag";
             btnJobs.Text = "Jobs"; btnJobs.Icon = "tasks";
             btnRemove.Text = "Remove"; btnRemove.Icon = "delete";
             btnView.Click += delegate { ToggleView(); };
@@ -76,7 +101,7 @@ namespace Bedrock
             logCard.Controls.Add(log);
 
             Controls.AddRange(new Control[] { lblTitle, lblSub, lblServer, summary, btnView, btnInstall, btnDeploy, btnCopyWim, btnPe, btnWake,
-                                              btnClass, btnJobs, btnRemove, tiles, logCard });
+                                              btnClass, btnJobs, btnRemove, tiles, logCard, btnAddPcs, btnOperators, cmbSite, txtSearch, inspector });
             LayoutAll();
             Resize += delegate { LayoutAll(); };
 
@@ -98,10 +123,20 @@ namespace Bedrock
         private void LayoutAll()
         {
             int pad = Theme.S(24), w = ClientSize.Width - pad * 2, tx = pad + Theme.S(64);
-            lblTitle.SetBounds(tx, Theme.S(16), w - Theme.S(64), titleFont.Height + Theme.S(2));
+            // Header buttons (top right): Add PCs, and Who can use this (owners only).
+            int hb = Theme.S(32), hx = pad + w;
+            btnOperators.SetBounds(hx - Theme.S(160), Theme.S(18), Theme.S(160), hb);
+            if (btnOperators.Visible) hx = btnOperators.Left - Theme.S(8);
+            btnAddPcs.SetBounds(hx - Theme.S(110), Theme.S(18), Theme.S(110), hb);
+            int textW = btnAddPcs.Left - Theme.S(16) - tx;
+            lblTitle.SetBounds(tx, Theme.S(16), textW, titleFont.Height + Theme.S(2));
             lblSub.SetBounds(tx, lblTitle.Bottom + Theme.S(2), w - Theme.S(64), Font.Height * 2 + Theme.S(2));
             lblServer.SetBounds(tx, lblSub.Bottom + Theme.S(2), w - Theme.S(64), Font.Height + Theme.S(2));
-            summary.SetBounds(pad, lblServer.Bottom + Theme.S(14), w, Theme.S(30));
+            // Totals on the left; search and the site picker on the right of the same row.
+            int fy = lblServer.Bottom + Theme.S(14);
+            cmbSite.SetBounds(pad + w - Theme.S(170), fy + Theme.S(3), Theme.S(170), Theme.S(24));
+            txtSearch.SetBounds(cmbSite.Left - Theme.S(10) - Theme.S(240), fy + Theme.S(3), Theme.S(240), Theme.S(24));
+            summary.SetBounds(pad, fy, txtSearch.Left - Theme.S(12) - pad, Theme.S(30));
 
             int y = summary.Bottom + Theme.S(12), h = Theme.S(32), g = Theme.S(6), x = pad;
             FluentButton[] left = { btnView, btnInstall, btnDeploy, btnCopyWim, btnPe, btnWake };
@@ -119,17 +154,41 @@ namespace Bedrock
                 for (int i = 0; i < right.Length; i++) { right[i].SetBounds(rx, y, Theme.S(rw[i]), h); rx += Theme.S(rw[i]) + g; }
             }
 
-            int logH = Theme.S(112);
-            logCard.SetBounds(pad, ClientSize.Height - pad - logH, w, logH);
-            lblLog.SetBounds(Theme.S(14), Theme.S(10), w - Theme.S(28), lblLog.Font.Height + Theme.S(2));
-            log.SetBounds(Theme.S(14), lblLog.Bottom + Theme.S(4), w - Theme.S(20), logH - lblLog.Bottom - Theme.S(12));
             int ty = y + h + Theme.S(16);
-            tiles.SetBounds(pad, ty, w, Math.Max(Theme.S(60), logCard.Top - Theme.S(14) - ty));
+            // The PC panel on the right runs to the bottom (live preview + details); the tiles and the activity card
+            // share the left.
+            int iw = Math.Min(Theme.S(400), Math.Max(Theme.S(300), w / 3));
+            int cw = w - iw - Theme.S(14);
+            inspector.SetBounds(pad + w - iw, ty, iw, ClientSize.Height - pad - ty);
+            int logH = Theme.S(112);
+            logCard.SetBounds(pad, ClientSize.Height - pad - logH, cw, logH);
+            lblLog.SetBounds(Theme.S(14), Theme.S(10), cw - Theme.S(28), lblLog.Font.Height + Theme.S(2));
+            log.SetBounds(Theme.S(14), lblLog.Bottom + Theme.S(4), cw - Theme.S(20), logH - lblLog.Bottom - Theme.S(12));
+            int th = Math.Max(Theme.S(60), logCard.Top - Theme.S(14) - ty);
+            tiles.SetBounds(pad, ty, cw, th);
             Invalidate();
         }
 
         private void StartServer()
         {
+            // Who is this? The first Windows account to open a console becomes its owner; others need to be added.
+            access = new FleetAccess(FleetServer.DataDir);
+            access.Load();
+            string me = PreviewUser ?? FleetAccess.CurrentUser();
+            op = access.SignIn(me);
+            if (op == null)
+            {
+                MessageBox.Show(this, "Your Windows account (" + me + ") can't use this fleet console.\r\n\r\n" +
+                    "Ask the console's owner to add you under \"Who can use this\".", "Fleet console",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                BeginInvoke((MethodInvoker)Close);
+                return;
+            }
+            btnOperators.Visible = op.Owner;
+            btnAddPcs.Visible = op.Can(FleetPerm.Manage);
+            Text = "Managed PCs - Bedrock fleet console (" + me + ", " + op.RoleText.ToLowerInvariant() + ")";
+            LayoutAll();
+
             FleetConsoleConfig cfg = FleetConsoleConfig.Load();
             server.Port = cfg.Port;
             server.Token = cfg.Token;
@@ -151,6 +210,7 @@ namespace Bedrock
         private void StopAll()
         {
             refresh.Stop();
+            if (previewId != null) { server.SetPreview(previewId, false); previewId = null; }
             foreach (ViewSession v in new List<ViewSession>(views.Values)) EndView(v);
             views.Clear();
             try { server.Stop(); } catch (Exception) { }
@@ -159,10 +219,129 @@ namespace Bedrock
         private void RefreshList()
         {
             List<FleetPc> roster = server.Roster();
+            FillSites(roster);
+            ShowInspector();
             tiles.SetPcs(roster);
-            summary.SetPcs(roster);
+            summary.SetPcs(roster.FindAll(Shows));
             UpdateButtons();
             PumpViews(roster);
+        }
+
+        // ---- who sees what: the operator's scope, the site picker and the search box ----
+
+        private bool Shows(FleetPc p)
+        {
+            if (op == null || !op.Can(FleetPerm.View, p)) return false;
+            string site = cmbSite.SelectedItem as string;
+            if (site != null && site != AllSites && !string.Equals(p.Site, site, StringComparison.OrdinalIgnoreCase)) return false;
+            string q = txtSearch.Text.Trim();
+            if (q.Length == 0) return true;
+            foreach (string f in new string[] { p.Name, p.Ip, p.Model, p.Group, p.Site })
+                if (f.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+
+        // The site picker lists the sites of the PCs this operator can see.
+        private void FillSites(List<FleetPc> roster)
+        {
+            List<string> want = new List<string> { AllSites };
+            List<string> sites = new List<string>();
+            foreach (FleetPc p in roster)
+                if (p.Site.Length > 0 && op != null && op.Can(FleetPerm.View, p) && !sites.Contains(p.Site)) sites.Add(p.Site);
+            sites.Sort(StringComparer.OrdinalIgnoreCase);
+            want.AddRange(sites);
+            bool same = cmbSite.Items.Count == want.Count;
+            for (int i = 0; same && i < want.Count; i++) same = (string)cmbSite.Items[i] == want[i];
+            if (same) return;
+            string cur = cmbSite.SelectedItem as string;
+            cmbSite.BeginUpdate();
+            cmbSite.Items.Clear();
+            foreach (string x in want) cmbSite.Items.Add(x);
+            cmbSite.SelectedItem = cur != null && want.Contains(cur) ? cur : AllSites;
+            cmbSite.EndUpdate();
+            cmbSite.Visible = want.Count > 1;   // only worth showing once there is a site
+        }
+
+        private bool CanAll(FleetPerm perm, List<FleetPc> pcs)
+        {
+            if (op == null || pcs.Count == 0) return false;
+            foreach (FleetPc p in pcs) if (!op.Can(perm, p)) return false;
+            return true;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
+        private static void SetCue(TextBox t, string text)
+        {
+            t.HandleCreated += delegate { try { SendMessage(t.Handle, 0x1501, (IntPtr)1, text); } catch (Exception) { } };   // EM_SETCUEBANNER
+        }
+
+        // ---- the live preview of the PC you clicked ----
+
+        // Exactly one PC selected (and you may view it) = preview it; anything else = no preview. Only one PC is ever
+        // previewed, and it stops as soon as you click away. The PC shows its banner for as long as it runs.
+        private bool autoPreview = true;
+        private void UpdatePreviewTarget()
+        {
+            List<FleetPc> sel = SelectedPcs(false);
+            FleetPc one = sel.Count == 1 ? sel[0] : null;
+            string want = one != null && one.Online && one.AgentVersion >= 2 && op != null && op.Can(FleetPerm.View, one) && autoPreview ? one.Id : null;
+            if (want == previewId) return;
+            if (previewId != null) server.SetPreview(previewId, false);
+            previewId = want;
+            if (want != null)
+            {
+                server.SetPreview(want, true);
+                AddLog("Previewing " + one.Name + ". A \"being viewed\" banner shows on that PC until you click away.");
+            }
+        }
+
+        private void TogglePreview()
+        {
+            FleetPc p = Selected();
+            if (p == null) return;
+            if (p.PreviewWanted) { server.SetPreview(p.Id, false); if (previewId == p.Id) previewId = null; autoPreview = false; }
+            else { autoPreview = true; previewId = null; UpdatePreviewTarget(); }
+            RefreshList();
+        }
+
+        private void ShowInspector()
+        {
+            List<FleetPc> sel = SelectedPcs(false).FindAll(Shows);
+            FleetPc one = sel.Count == 1 ? server.Find(sel[0].Id) : null;
+            DateTime at = DateTime.MinValue;
+            byte[] jpg = one != null ? server.FrameOf(one.Id, out at) : null;
+            inspector.CanView = one != null && op != null && op.Can(FleetPerm.View, one);
+            inspector.ShowPc(one, sel.Count, jpg, at);
+            inspector.BtnFull.Enabled = one != null && one.Online && op.Can(FleetPerm.View, one);
+            inspector.BtnPreview.Enabled = one != null && one.Online && one.AgentVersion >= 2 && op.Can(FleetPerm.View, one);
+            inspector.BtnJobs.Enabled = one != null;
+        }
+
+        // ---- install links and operators ----
+
+        private string ConsoleAddress()
+        {
+            List<string> ips = Fleet.LocalIps();
+            return (ips.Count > 0 ? ips[0] : Environment.MachineName) + ":" + server.Port;
+        }
+
+        private void AddPcs()
+        {
+            if (op == null || !op.Can(FleetPerm.Manage)) return;
+            using (AddPcsDialog d = new AddPcsDialog(server, op, ConsoleAddress(), server.Groups(), server.Sites()))
+                d.ShowDialog(this);
+            RefreshList();
+        }
+
+        private void EditOperators()
+        {
+            if (op == null || !op.Owner) return;
+            using (OperatorsDialog d = new OperatorsDialog(access, server.Groups(), server.Sites())) d.ShowDialog(this);
+            // The owner may have changed their own entry; re-read it so the console follows at once.
+            FleetOperator me = access.Find(op.User);
+            if (me != null) op = me;
+            RefreshList();
         }
 
         private List<string> SelectedIds() { return tiles.SelectedIds; }
@@ -188,18 +367,20 @@ namespace Bedrock
         private void UpdateButtons()
         {
             List<FleetPc> sel = SelectedPcs(false);
-            int online = SelectedPcs(true).Count;
-            btnView.Enabled = sel.Count == 1 && online == 1;          // one screen at a time
-            btnInstall.Enabled = online >= 1;
-            btnDeploy.Enabled = online >= 1;
-            btnCopyWim.Enabled = online >= 1;
+            List<FleetPc> on = SelectedPcs(true);
+            int online = on.Count;
+            bool view = CanAll(FleetPerm.View, sel), deploy = CanAll(FleetPerm.Deploy, sel), manage = CanAll(FleetPerm.Manage, sel);
+            btnView.Enabled = view && sel.Count == 1 && online == 1;          // one screen at a time
+            btnInstall.Enabled = deploy && online >= 1;
+            btnDeploy.Enabled = deploy && online >= 1;
+            btnCopyWim.Enabled = deploy && online >= 1;
             btnJobs.Enabled = sel.Count == 1;
-            btnClass.Enabled = sel.Count >= 1;
-            btnPe.Enabled = online >= 1;                                   // ask running Windows agents to boot to PE
+            btnClass.Enabled = manage && sel.Count >= 1;
+            btnPe.Enabled = deploy && online >= 1;                             // ask running Windows agents to boot to PE
             int wakeable = 0;
             foreach (FleetPc p in sel) if (!p.Online && p.Mac.Length > 0) wakeable++;
-            btnWake.Enabled = wakeable >= 1;                               // Wake-on-LAN offline PCs we have a MAC for
-            btnRemove.Enabled = sel.Count >= 1;
+            btnWake.Enabled = deploy && wakeable >= 1;                         // Wake-on-LAN offline PCs we have a MAC for
+            btnRemove.Enabled = manage && sel.Count >= 1;
             FleetPc one = sel.Count == 1 ? sel[0] : null;
             btnView.Text = one != null && one.ViewWanted ? "Stop viewing" : "View screen";
         }
@@ -295,7 +476,10 @@ namespace Bedrock
             FleetPc p = Selected();
             if (p == null) return;
             using (FleetJobsForm f = new FleetJobsForm(server, p.Id, p.Name.Length > 0 ? p.Name : p.Id.Substring(0, 8)))
+            {
+                f.ReadOnly = op == null || !op.Can(FleetPerm.Deploy, p);
                 f.ShowDialog(this);
+            }
         }
 
         private void PushDeploy(bool wim)
@@ -360,14 +544,32 @@ namespace Bedrock
         private void SetClass()
         {
             List<FleetPc> sel = SelectedPcs(false);
-            if (sel.Count == 0) return;
-            string current = sel.Count == 1 ? sel[0].Group : "";
-            using (ClassDialog d = new ClassDialog(TargetText(sel), current, server.Groups()))
+            if (sel.Count == 0 || !CanAll(FleetPerm.Manage, sel)) return;
+            string cls = sel[0].Group, site = sel[0].Site;
+            foreach (FleetPc p in sel)
+            {
+                if (!string.Equals(p.Group, cls, StringComparison.OrdinalIgnoreCase)) cls = ClassDialog.Keep;
+                if (!string.Equals(p.Site, site, StringComparison.OrdinalIgnoreCase)) site = ClassDialog.Keep;
+            }
+            using (ClassDialog d = new ClassDialog(TargetText(sel), cls, server.Groups(), site, server.Sites()))
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
-                foreach (FleetPc p in sel) server.SetGroup(p.Id, d.ClassName);
-                AddLog(d.ClassName.Length > 0 ? "Set class \"" + d.ClassName + "\" on " + sel.Count + " PC(s)."
-                                              : "Cleared the class on " + sel.Count + " PC(s).");
+                // A non-owner may only move PCs into classes / sites they manage, or they would lose sight of them.
+                string nc = d.KeepClass ? null : d.ClassName, ns = d.KeepSite ? null : d.SiteName;
+                foreach (FleetPc p in sel)
+                    if (!op.InScope(ns ?? p.Site, nc ?? p.Group))
+                    {
+                        MessageBox.Show(this, "You can only put PCs in the sites and classes you manage (" + op.ScopeText + ").",
+                                        "Class & site", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                foreach (FleetPc p in sel)
+                {
+                    if (nc != null) server.SetGroup(p.Id, nc);
+                    if (ns != null) server.SetSite(p.Id, ns);
+                }
+                AddLog("Updated class/site on " + sel.Count + " PC(s)" + (nc != null ? "  \u00B7  class: " + (nc.Length > 0 ? nc : "none") : "") +
+                       (ns != null ? "  \u00B7  site: " + (ns.Length > 0 ? ns : "none") : "") + ".");
                 RefreshList();
             }
         }

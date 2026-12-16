@@ -71,6 +71,13 @@ namespace Bedrock
             Legacy.MigrateUser();                    // settings saved under the app's old name (DriveCloner)
             if (IsAdmin()) Legacy.MigrateMachine();  // %ProgramData%, and removes the old scheduled-backup tasks
             Theme.PrepareFonts();
+            // A Bedrock-Join.exe downloaded from a console's install link carries the console address + code after the
+            // program; opened with no arguments it runs the (confirmed, visible) join instead of the app.
+            if (args.Length == 0)
+            {
+                string joinUrl, joinCode;
+                if (FleetJoin.ReadTrailerFromFile(Application.ExecutablePath, out joinUrl, out joinCode)) args = new string[] { "/join" };
+            }
             // Command line (scripts, the rescue USB): Bedrock.exe /backup ... No window.
             if (Cli.Wants(args)) return Cli.Run(args, IsAdmin());
             // Managed fleet: /fleet-agent (the visible agent), /fleet-server (the console), /fleet-remove, /deploy ...
@@ -106,6 +113,11 @@ namespace Bedrock
             // job policy round trip, silent switches, launch commands). Pure logic - runs anywhere (CI).
             if (Array.Exists(args, delegate(string a) { return a.Equals("/fleet-deploy-selftest", StringComparison.OrdinalIgnoreCase); }))
                 return FleetDeploySelfTest.RunCli(args);
+
+            // "/fleet-console-selftest [log] [live]": operator permissions, install links, sites; with "live", a real console
+            // + agent on this machine (join by link, held polls, previews only while the banner is up). CI runs it.
+            if (Array.Exists(args, delegate(string x) { return x.Equals("/fleet-console-selftest", StringComparison.OrdinalIgnoreCase); }))
+                return FleetConsoleSelfTest.RunCli(args);
 
             // "/setpw-boottest": in the booted rescue USB, run the offline Set/remove-admin flow against an attached
             // disk that carries the DC_SETPW_BOOTTEST.flag marker (CI PE boot test). No flag -> does nothing.
