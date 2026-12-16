@@ -8,8 +8,8 @@ namespace Bedrock
 {
     // The look of the fleet console: each managed PC as a Windows 11-style tile grouped by class, the shared dialog frame
     // (header + cards + footer) for Install / Deploy / Boot to PE / Set class, and the Jobs list. Drawing only: every
-    // action still goes through FleetServerForm exactly as before. Nothing here captures or shows a PC's screen - the
-    // tiles show status text only; seeing a screen stays the on-demand "View screen" path with the banner on that PC.
+    // action still goes through FleetServerForm. Nothing here captures a screen: the only picture a tile shows is the
+    // live preview of the one PC open in the console, which the agent sends only while its "being viewed" banner is up.
 
     // How a PC's state reads on its tile: a short label, a colour for the status dot, and an icon for the badge.
     internal struct FleetPcLook
@@ -24,6 +24,7 @@ namespace Bedrock
             FleetPcLook l = new FleetPcLook { Color = t.Ok, Text = "Online" };
             if (!p.Online) { l.Color = t.Disabled; l.Text = "Offline"; return l; }
             if (p.ViewWanted) { l.Color = t.Bad; l.Text = "Screen open (banner on PC)"; return l; }
+            if (p.PreviewWanted && p.Previewing) { l.Color = t.Bad; l.Text = "Previewing (banner on PC)"; return l; }
             if (p.Running != null)
             {
                 string what = FleetServer.JobLabel(p.Running);
@@ -69,6 +70,12 @@ namespace Bedrock
         public event EventHandler SelectionChanged;
         public event EventHandler ItemActivated;   // double-click / Enter on a tile
 
+        // Which PCs show at all: the operator's sites/classes, the site picker and the search box. Null = every PC.
+        public Predicate<FleetPc> Filter;
+        // The live preview frame of a PC (only the one open in the console has one), drawn in its tile's picture square.
+        public Func<string, Image> ThumbOf;
+        private int total;   // PCs before filtering, for the "nothing matches" state
+
         public FleetTileView()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -89,7 +96,9 @@ namespace Bedrock
 
         public void SetPcs(List<FleetPc> roster)
         {
-            pcs = roster ?? new List<FleetPc>();
+            List<FleetPc> all = roster ?? new List<FleetPc>();
+            total = all.Count;
+            pcs = Filter == null ? all : all.FindAll(Filter);
             int before = sel.Count;
             sel.RemoveAll(delegate(string id) { return pcs.Find(delegate(FleetPc p) { return p.Id == id; }) == null; });
             Relayout();
@@ -100,21 +109,41 @@ namespace Bedrock
 
         private void Changed() { EventHandler h = SelectionChanged; if (h != null) h(this, EventArgs.Empty); }
 
-        // Groups in display order: named classes A-Z, then the PCs without a class.
+        // A group is one class at one site; its key is "site\u0001class".
+        internal const char KeySep = '\u0001';
+        internal static string GroupKey(FleetPc p) { return p.Site + KeySep + p.Group; }
+        internal static void SplitKey(string key, out string site, out string cls)
+        {
+            int i = key.IndexOf(KeySep);
+            site = i < 0 ? "" : key.Substring(0, i);
+            cls = i < 0 ? key : key.Substring(i + 1);
+        }
+
+        // Groups in display order: sites A-Z (PCs with no site last), and inside each site its classes A-Z with the PCs
+        // that have no class last.
         private List<KeyValuePair<string, List<FleetPc>>> Groups()
         {
-            SortedDictionary<string, List<FleetPc>> named = new SortedDictionary<string, List<FleetPc>>(StringComparer.OrdinalIgnoreCase);
-            List<FleetPc> none = new List<FleetPc>();
+            Dictionary<string, List<FleetPc>> by = new Dictionary<string, List<FleetPc>>(StringComparer.OrdinalIgnoreCase);
             foreach (FleetPc p in pcs)
             {
-                if (p.Group.Length == 0) { none.Add(p); continue; }
+                string k = GroupKey(p);
                 List<FleetPc> l;
-                if (!named.TryGetValue(p.Group, out l)) named[p.Group] = l = new List<FleetPc>();
+                if (!by.TryGetValue(k, out l)) by[k] = l = new List<FleetPc>();
                 l.Add(p);
             }
+            List<string> keys = new List<string>(by.Keys);
+            keys.Sort(delegate(string a, string b)
+            {
+                string sa, ca, sb, cb;
+                SplitKey(a, out sa, out ca); SplitKey(b, out sb, out cb);
+                if ((sa.Length == 0) != (sb.Length == 0)) return sa.Length == 0 ? 1 : -1;
+                int c = string.Compare(sa, sb, StringComparison.OrdinalIgnoreCase);
+                if (c != 0) return c;
+                if ((ca.Length == 0) != (cb.Length == 0)) return ca.Length == 0 ? 1 : -1;
+                return string.Compare(ca, cb, StringComparison.OrdinalIgnoreCase);
+            });
             List<KeyValuePair<string, List<FleetPc>>> r = new List<KeyValuePair<string, List<FleetPc>>>();
-            foreach (KeyValuePair<string, List<FleetPc>> kv in named) r.Add(kv);
-            if (none.Count > 0) r.Add(new KeyValuePair<string, List<FleetPc>>("", none));
+            foreach (string k in keys) r.Add(new KeyValuePair<string, List<FleetPc>>(k, by[k]));
             return r;
         }
 
@@ -253,6 +282,15 @@ namespace Bedrock
             using (SolidBrush b = new SolidBrush(BackColor)) g.FillRectangle(b, ClientRectangle);
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
+            if (pcs.Count == 0 && total > 0)
+            {
+                Rectangle r = ClientRectangle;
+                TextRenderer.DrawText(g, "No PCs match", HeadFont, new Rectangle(0, r.Height / 2 - HeadFont.Height, r.Width, HeadFont.Height), t.Text,
+                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, "Clear the search or pick another site.", Font, new Rectangle(0, r.Height / 2 + Theme.S(4), r.Width, Font.Height), t.Sub,
+                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+                return;
+            }
             if (pcs.Count == 0)
             {
                 Rectangle r = ClientRectangle;
@@ -260,7 +298,7 @@ namespace Bedrock
                 Icons.Draw(g, "desktop", new RectangleF((r.Width - ic) / 2f, r.Height / 2f - ic - Theme.S(16), ic, ic), t.Sub, t.Sub);
                 TextRenderer.DrawText(g, "No PCs enrolled yet", HeadFont, new Rectangle(0, r.Height / 2 - Theme.S(4), r.Width, HeadFont.Height), t.Text,
                                       TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
-                TextRenderer.DrawText(g, "Tick \"Manage this PC from my console\" when you back up or deploy a PC, and it shows up here.",
+                TextRenderer.DrawText(g, "Use Add PCs to make an install link, or tick \"Also add this PC to the managed fleet\" when you back up a PC.",
                                       Font, new Rectangle(Theme.S(20), r.Height / 2 + HeadFont.Height + Theme.S(2), r.Width - Theme.S(40), Font.Height * 2), t.Sub,
                                       TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
                 return;
@@ -277,8 +315,10 @@ namespace Bedrock
             g.ResetTransform();
         }
 
-        private void DrawHeader(Graphics g, Rectangle r, string group, List<FleetPc> members)
+        private void DrawHeader(Graphics g, Rectangle r, string key, List<FleetPc> members)
         {
+            string site, group;
+            SplitKey(key, out site, out group);
             Palette t = Theme.Cur;
             int online = 0, busy = 0;
             foreach (FleetPc p in members) { if (p.Online) online++; if (FleetPcLook.Of(p).Busy) busy++; }
@@ -289,13 +329,26 @@ namespace Bedrock
             Size ns = TextRenderer.MeasureText(g, name, HeadFont, Size.Empty, TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, name, HeadFont, new Rectangle(x, r.Y, ns.Width + 2, r.Height), t.Text,
                                   TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-            x += ns.Width + Theme.S(12);
+            x += ns.Width + Theme.S(10);
+            if (site.Length > 0)
+            {
+                // The site as a small accent chip after the class name.
+                Size cs = TextRenderer.MeasureText(g, site, SmallFont, Size.Empty, TextFormatFlags.NoPadding);
+                float ci = Theme.S(12);
+                RectangleF chip = new RectangleF(x, r.Y + (r.Height - cs.Height - Theme.S(6)) / 2f, cs.Width + ci + Theme.S(18), cs.Height + Theme.S(6));
+                using (GraphicsPath cp = Theme.Round(chip, chip.Height / 2f))
+                using (SolidBrush b = new SolidBrush(Mix(t.Card, t.Accent, Theme.IsDark ? 0.22f : 0.12f))) g.FillPath(b, cp);
+                Icons.Draw(g, "globe", new RectangleF(chip.X + Theme.S(7), chip.Y + (chip.Height - ci) / 2f, ci, ci), t.Accent, t.Accent);
+                TextRenderer.DrawText(g, site, SmallFont, new Rectangle((int)(chip.X + ci + Theme.S(11)), (int)chip.Y, cs.Width + 2, (int)chip.Height), t.Accent,
+                                      TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                x = (int)chip.Right + Theme.S(10);
+            }
             string meta = members.Count + (members.Count == 1 ? " PC" : " PCs") + "  ·  " + online + " online" +
                           (busy > 0 ? "  ·  " + busy + " busy" : "");
             TextRenderer.DrawText(g, meta, Font, new Rectangle(x, r.Y, Math.Max(1, r.Right - x - Theme.S(90)), r.Height), t.Sub,
                                   TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             Rectangle link = SelectAllRect(r);
-            bool hot = hoverGroup == group;
+            bool hot = hoverGroup == key;
             using (Font f = hot ? new Font(Font, FontStyle.Underline) : null)
                 TextRenderer.DrawText(g, "Select all", f ?? Font, link, t.Accent, TextFormatFlags.Left | TextFormatFlags.NoPadding);
             using (Pen p = new Pen(t.Line)) g.DrawLine(p, r.X, r.Bottom - 1, r.Right, r.Bottom - 1);
@@ -316,10 +369,29 @@ namespace Bedrock
             // Device glyph on a neutral square, with the status dot as a badge (the "presence" look of Teams/Windows).
             float box = Theme.S(44), pad = Theme.S(14);
             RectangleF ib = new RectangleF(r.X + pad, r.Y + pad, box, box);
-            Theme.Card(g, ib, Theme.S(6), p.Online ? t.Ctl : t.Win, t.Line);
-            float gi = box * 0.56f;
-            Icons.Draw(g, p.Pe ? "usb" : "desktop", new RectangleF(ib.X + (box - gi) / 2f, ib.Y + (box - gi) / 2f, gi, gi),
-                       p.Online ? t.Accent : t.Disabled, t.Disabled);
+            Image thumb = ThumbOf != null ? ThumbOf(p.Id) : null;
+            if (thumb != null)
+            {
+                // The PC open in the console: its live preview in the picture square (cropped to fill), with a red ring.
+                using (GraphicsPath tp = Theme.Round(ib, Theme.S(6)))
+                {
+                    Region old = g.Clip;
+                    g.SetClip(tp, CombineMode.Intersect);
+                    float k = Math.Max(box / thumb.Width, box / (float)thumb.Height);
+                    float tw0 = thumb.Width * k, th0 = thumb.Height * k;
+                    g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                    g.DrawImage(thumb, ib.X + (box - tw0) / 2f, ib.Y + (box - th0) / 2f, tw0, th0);
+                    g.Clip = old;
+                    using (Pen pen = new Pen(t.Bad, 2f)) g.DrawPath(pen, tp);
+                }
+            }
+            else
+            {
+                Theme.Card(g, ib, Theme.S(6), p.Online ? t.Ctl : t.Win, t.Line);
+                float gi = box * 0.56f;
+                Icons.Draw(g, p.Pe ? "usb" : "desktop", new RectangleF(ib.X + (box - gi) / 2f, ib.Y + (box - gi) / 2f, gi, gi),
+                           p.Online ? t.Accent : t.Disabled, t.Disabled);
+            }
             float d = Theme.S(14);
             RectangleF dot = new RectangleF(ib.Right - d * 0.7f, ib.Bottom - d * 0.7f, d, d);
             using (SolidBrush b = new SolidBrush(fill)) g.FillEllipse(b, RectangleF.Inflate(dot, Theme.S(2), Theme.S(2)));

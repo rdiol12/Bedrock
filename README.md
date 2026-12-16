@@ -524,8 +524,15 @@ Enrol a PC into a fleet you run from one **master console**, so you can see its 
 booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** jobs to it over the network.
 
 - **Opt-in enrolment.** On the *Back up a drive* page, tick *"Also add this PC to the managed fleet"*. You are
-  asked once for the console's address and enrolment token (the console window shows both). Nothing is enrolled
-  silently.
+  asked once for the console's address and enrolment token (the console window shows both) — or paste an install
+  link instead. Nothing is enrolled silently.
+- **Install links.** In the console, **Add PCs** makes a link (`http://<console>:47600/join/<code>`) with the class
+  and site new PCs should land in, an expiry (1 hour … never) and an optional PC limit. Opening it on a PC shows a
+  short page and a **Bedrock-Join.exe** download: the normal program with the console address and code appended
+  after its end. Running it asks the person at the PC to confirm (it lists what the PC gets: visible agent, banner,
+  removable), then enrols it — no address or token to type. Admins can script the same thing with
+  `Bedrock.exe /join <console address> <code> [/quiet] [/notray]` (for example as an *Install software* push to
+  PCs that already run an older agent). Links can be turned off at any time; the token itself is never in the link.
 - **The console.** *All tools → Managed PCs (console)* (or `Bedrock.exe /fleet-server`) opens the master
   window: every enrolled PC with live status, **View screen**, **Install software…**, **Deploy image…**,
   **Copy WIM…**, **Jobs…** and remove.
@@ -534,8 +541,23 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
   appears on the PC whenever its screen is open from the console, and it cannot be turned off from the console.
   That visibility is what separates remote help from a RAT; the hidden/tray-only variant was deliberately not
   built.
+- **Click a PC to preview it.** Clicking a PC opens a panel on the right with a **live preview of its screen**
+  (about one small frame every 1.5 s, 640 px wide), the PC's details and *Full screen view* / *Pause preview* /
+  *Jobs*. The PC's tile shows the same picture while it is open. The agent puts its **"being viewed" banner** on
+  screen *before* it grabs a frame and checks that it is still up before every frame; if it cannot show the banner
+  (no desktop) it sends nothing and the console says why. Only the PC you clicked is previewed, it stops when you
+  click away (or by itself after 5 minutes), and frames are kept only in the console's memory. There is no
+  always-on wall of screens and nothing hidden.
 - **Screen view** reuses the same TightVNC (GPL) tooling as *Remote access*; the agent starts it only while you
   are viewing and stops it after.
+- **Who can use the console.** The first Windows account to open a console becomes its **owner**. *Who can use this*
+  (owner only) adds other accounts — a teacher, a second admin — with **View only** (see PCs, preview screens),
+  **View + deploy** (also install, deploy, boot to PE, wake) or **Full control** (also classes/sites, remove, install
+  links), limited to **all PCs** or to chosen **sites and classes**. PCs outside someone's scope don't appear on their
+  console at all. This guards a shared console PC; it is not a wall against a local administrator of that PC, who
+  can edit `%ProgramData%\Bedrock\fleet-server`.
+- **Sites.** Besides a class, each PC can have a **site** (a building or campus). The console groups PCs by site and
+  class, has a site picker and a search box, and install links can drop new PCs straight into a site and class.
 - **Deploy / copy-WIM.** The console queues a job; the agent applies the image to the chosen disk on that PC
   (`/deploy /image:<path> /disk:<n> [/wim] [/legacy] [/index:<n>]`) and reports the result. After each deploy it
   can drop a Bedrock shortcut on the PC's desktop.
@@ -561,8 +583,10 @@ booted into the rescue USB / WinPE) and push **deploy-image** / **copy-WIM** job
   **Network boot (PXE)** instead.
 - **Jobs…** shows a PC's **pending / waiting / running / applied / failed** jobs with the time each was queued,
   started and finished, and lets you cancel one that has not started yet.
-- **Light on the PC.** The agent sits idle between relaxed ~30-second check-ins and uses CPU/network only while it is
-  actually running or reporting a job; a gated job waits by sleeping, never by busy-looping, and runs below normal
+- **Light on the PC, quick to answer.** The agent keeps one idle connection open to the console (a *held poll*: the
+  console answers the moment it has something for that PC, or after ~25 s), so a preview, screen view or job reaches
+  the PC in about a second without frequent check-ins. Against an older console it falls back to ~30-second
+  check-ins. It uses CPU/network only while it is actually previewing, running or reporting a job; a gated job waits by sleeping, never by busy-looping, and runs below normal
   priority so the student's foreground work always comes first.
 - **Rescue USB.** When a PC with a fleet config boots the rescue USB, the app re-registers to the console so you
   still see it (and its screen) while it is in WinPE.
@@ -627,7 +651,11 @@ Restore tab). DISM ships with both full Windows and WinPE, so this works the sam
 | `FleetPeBoot.cs` | Remote boot into the rescue PE (stage PE, pin identity, one-time BCD boot entry, reboot) and Wake-on-LAN; pure helpers (magic packet, BCD lines, PE identity file) are self-tested. |
 | `FleetServer.cs`, `FleetServerForm.cs` | The master console: HTTP roster/job server and its window (view screen, install software, deploy, copy-WIM, jobs, remove). |
 | `FleetConsoleDeploy.cs` | Console UI for non-disruptive deployment: the "Install software" dialog and the per-PC Jobs window. |
-| `FleetConsoleLook.cs` | The console's look: PC tiles grouped by class (status dot, last check-in), totals chips, the shared dialog frame (header, cards, footer) and the Jobs list. Status text only; no screen thumbnails. |
+| `FleetConsoleLook.cs` | The console's look: PC tiles grouped by site and class (status dot, last check-in, the live preview of the PC that is open), totals chips, the shared dialog frame (header, cards, footer) and the Jobs list. |
+| `FleetConsoleUx.cs` | The console's PC panel (live preview + details), *Add PCs* (install links), *Who can use this* (operators) and the join confirmation on the PC. |
+| `FleetAccess.cs` | Operators and permissions by site/class, install links, and the join info carried by a downloaded installer. |
+| `FleetPreview.cs` | The agent's banner host and preview sender: no frame leaves the PC unless the "being viewed" banner is up. |
+| `FleetConsoleSelfTest.cs` | `/fleet-console-selftest [log] [live]`: permissions, install links, sites, and a live console + agent run (join, held polls, previews only with the banner) (CI). |
 | `FleetAgent.cs`, `FleetBanner.cs` | The visible, lightweight agent (tray, register, poll, on-demand VNC, silent gated installs, deferred reboot, install/uninstall) and the "being viewed" banner. |
-| `FleetCli.cs`, `MainFormFleet.cs` | `/fleet-agent`, `/fleet-server`, `/fleet-remove`, `/deploy`; the Backup-page enrol tick and headless deploy. |
+| `FleetCli.cs`, `MainFormFleet.cs` | `/fleet-agent`, `/fleet-server`, `/fleet-remove`, `/join`, `/deploy`; the Backup-page enrol tick and headless deploy. |
 | `FleetDeploySelfTest.cs` | `/fleet-deploy-selftest`: checks the quiet-moment gate, deferred reboot, job round trip, silent switches and launch commands (CI). |

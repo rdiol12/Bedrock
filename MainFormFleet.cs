@@ -44,12 +44,23 @@ namespace Bedrock
                 s.Enabled = true;
                 s.ServerUrl = d.ServerUrl;
                 s.Token = d.Token;
+                string linkUrl, linkCode;
+                bool viaLink = FleetJoin.ParseLink(d.RawAddress, out linkUrl, out linkCode);
                 s.DropDesktopIconOnDeploy = d.DropIcon;
                 s.ShowTrayIcon = d.ShowTray;
                 StartOp(delegate(Job j)
                 {
                     j.Cancelable = false;
                     j.Begin("Enrolling this PC", 0);
+                    if (viaLink)
+                    {
+                        // An install link pasted into the address box: redeem it for the token (and the link's class/site).
+                        string err;
+                        FleetSettings got = FleetJoin.Redeem(linkUrl, linkCode, out err);
+                        if (got == null) throw new InvalidOperationException("The install link did not work: " + err);
+                        s.ServerUrl = got.ServerUrl; s.Token = got.Token;
+                        j.Log("Install link accepted by " + got.ServerUrl);
+                    }
                     FleetAgent.Install(s, delegate(string line) { j.Log(line); });
                     j.Summary = "This PC is now managed.\r\n\r\n" +
                         "It checks in to " + s.ServerUrl + (s.ShowTrayIcon ? " and shows a tray icon." : " and runs quietly in the background.") +
@@ -127,11 +138,7 @@ namespace Bedrock
             {
                 AgentLoop loop = new AgentLoop(s, null);
                 try { loop.Register(); } catch (Exception) { }
-                while (true)
-                {
-                    try { loop.Tick(); } catch (Exception) { }
-                    Thread.Sleep(8000);
-                }
+                loop.RunForever(null);   // held polls: the console reaches a PC in PE within a second
             });
             fleetPeThread.IsBackground = true;
             fleetPeThread.Start();
@@ -204,6 +211,7 @@ namespace Bedrock
         private readonly CheckBox chkIcon = new FluentCheck(), chkTray = new FluentCheck();
 
         public string ServerUrl { get { return Fleet.NormalizeServerUrl(txtServer.Text); } }
+        public string RawAddress { get { return txtServer.Text.Trim(); } }
         public string Token { get { return txtToken.Text.Trim(); } }
         public bool DropIcon { get { return chkIcon.Checked; } }
         public bool ShowTray { get { return chkTray.Checked; } }
@@ -220,9 +228,9 @@ namespace Bedrock
 
             FleetSection con = new FleetSection("Your console");
             int lx = Theme.S(16), fx = Theme.S(150), fw = ClientSize.Width - Pad * 2 - fx - Theme.S(16), y = con.Top0;
-            Label l1 = new Label(); l1.Text = "Console address"; l1.SetBounds(lx, y + Theme.S(3), fx - lx, Theme.S(20));
+            Label l1 = new Label(); l1.Text = "Address or link"; l1.SetBounds(lx, y + Theme.S(3), fx - lx, Theme.S(20));
             txtServer.SetBounds(fx, y, fw, Theme.S(24)); txtServer.Text = "192.168.1.10:" + Fleet.DefaultPort;
-            Label l1h = new Label(); l1h.Text = "The address the console window shows at the top."; l1h.ForeColor = Theme.Sub;
+            Label l1h = new Label(); l1h.Text = "The console's address, or paste an install link (then no token is needed)."; l1h.ForeColor = Theme.Sub;
             l1h.SetBounds(fx, y + Theme.S(28), fw, Theme.S(18));
             y += Theme.S(56);
             Label l2 = new Label(); l2.Text = "Enrolment token"; l2.SetBounds(lx, y + Theme.S(3), fx - lx, Theme.S(20));
@@ -246,7 +254,7 @@ namespace Bedrock
             FooterButton("Cancel", false, DialogResult.Cancel, 90);
             ok.Click += delegate
             {
-                if (ServerUrl.Length == 0) { MessageBox.Show(this, "Enter the console's address."); DialogResult = DialogResult.None; }
+                if (ServerUrl.Length == 0) { MessageBox.Show(this, "Enter the console's address or an install link."); DialogResult = DialogResult.None; }
             };
             EndStack();
         }
